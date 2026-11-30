@@ -2,6 +2,7 @@ import { useAppAlert } from '@/components/app-alert';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Fonts } from '@/constants/theme';
 import { liftBottom, useBottomInset } from '@/hooks/use-bottom-inset';
+import { useCareJob } from '@/hooks/use-care-job';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SkoFyApi } from '@/services/api';
 import { callTapAllowed } from '@/services/callManager';
@@ -97,6 +98,10 @@ export default function NavigateToHostScreen() {
   const [mapError, setMapError] = useState(!MapView);
   const [isFollowing, setIsFollowing] = useState(false);
   const [noPermission, setNoPermission] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const framedRef = useRef(false);
+  // At the place: its code, shown here (check-in, or hand-back at pick-up).
+  const care = useCareJob(jobId, arrived);
   // The trip is over (checked in, collected, cancelled): sharing stops.
   const [over, setOver] = useState(false);
   // From the job (reloaded every 10 s): undefined until it's in, null if no time is known.
@@ -121,16 +126,21 @@ export default function NavigateToHostScreen() {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (gone) return;
       if (status !== 'granted') { setNoPermission(true); return; }
-      const initial = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
+      const place = (fix: Location.LocationObject | null) => {
+        if (!fix || gone) return;
+        const at = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+        animFromRef.current = currentPosRef.current ?? at;
+        animToRef.current = at;
+        animStartTimeRef.current = Date.now();
+        if (!currentPosRef.current) { currentPosRef.current = at; setMyLoc(at); }
+        setGpsLoc(at);
+      };
+      // Where the phone last was, at once (a precise fix can take a while
+      // indoors), then the precise one — the map shows them straight away.
+      place(await Location.getLastKnownPositionAsync({ maxAge: 120_000 }).catch(() => null));
       if (gone) return;
-      if (initial) {
-        const start = { latitude: initial.coords.latitude, longitude: initial.coords.longitude };
-        animFromRef.current = start;
-        animToRef.current = start;
-        currentPosRef.current = start;
-        setMyLoc(start);
-        setGpsLoc(start);
-      }
+      place(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null));
+      if (gone) return;
       sub = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.High, distanceInterval: 5 },
         (loc) => {
@@ -177,6 +187,21 @@ export default function NavigateToHostScreen() {
     lastFollowTickRef.current = now;
     mapRef.current.animateToRegion({ ...myLoc, latitudeDelta: 0.003, longitudeDelta: 0.003 }, 80);
   }, [myLoc]);
+
+  // Both in view, once: when the map is ready and they're known — whichever
+  // comes last (the first fix often lands after the map). Already close, two
+  // nearly equal points zoomed the map out to the whole region: street level.
+  useEffect(() => {
+    if (framedRef.current || !mapReady || !myLoc || !destination || !mapRef.current) return;
+    framedRef.current = true;
+    if (haversineKm(myLoc, destination) < 0.3) {
+      mapRef.current.animateToRegion({ ...destination, latitudeDelta: 0.006, longitudeDelta: 0.006 }, 400);
+    } else {
+      mapRef.current.fitToCoordinates([myLoc, destination], {
+        edgePadding: { top: 80, right: 60, bottom: 300, left: 60 }, animated: true,
+      });
+    }
+  }, [mapReady, myLoc, destination]);
 
   // What's left, from each fix — and shared, so the provider sees the same.
   const lastTripRef = useRef<HostTripFigures | null>(null);
@@ -335,13 +360,7 @@ export default function NavigateToHostScreen() {
           showsUserLocation={false}
           showsMyLocationButton={false}
           onPanDrag={handleMapDrag}
-          onMapReady={() => {
-            if (myLoc) {
-              mapRef.current?.fitToCoordinates([myLoc, destination], {
-                edgePadding: { top: 80, right: 60, bottom: 280, left: 60 }, animated: false,
-              });
-            }
-          }}
+          onMapReady={() => setMapReady(true)}
           onError={() => setMapError(true)}
         >
           {routeCoords.length >= 2 && <Polyline coordinates={routeCoords} strokeWidth={5} strokeColor="#4285F4" />}
@@ -415,9 +434,25 @@ export default function NavigateToHostScreen() {
 
           <View style={styles.divider} />
 
-          {arrived || over ? (
+          {arrived && !over ? (
+            // The code to read out, right here — it used to send them back to look for it.
+            <View style={styles.codeBox}>
+              <ThemedText style={styles.codeLabel}>
+                {care.job?.status === 'IN_PROGRESS' ? `Your hand-back code — read it to ${who}` : `Your check-in code — read it to ${who}`}
+              </ThemedText>
+              {care.code ? (
+                <ThemedText style={styles.codeText} accessibilityLabel={`Code ${care.code.split('').join(' ')}`}>{care.code}</ThemedText>
+              ) : (
+                // The code is made when they start check-in at their door (and
+                // appears here on its own, within seconds).
+                <ThemedText style={styles.codeWait}>
+                  {care.job ? `Your code appears here as soon as ${who} starts check-in.` : 'Getting your code…'}
+                </ThemedText>
+              )}
+            </View>
+          ) : over ? (
             <TouchableOpacity style={styles.doneBtn} onPress={() => router.back()} activeOpacity={0.85}>
-              <ThemedText style={styles.doneBtnText}>{over ? 'Back to the job' : 'Show my check-in code'}</ThemedText>
+              <ThemedText style={styles.doneBtnText}>Back to the job</ThemedText>
             </TouchableOpacity>
           ) : (
             <View style={styles.panelRow}>
@@ -480,6 +515,10 @@ function makeStyles(t: typeof Colors.light) {
       backgroundColor: '#FFCE48', height: 52, borderRadius: 16, justifyContent: 'center', alignItems: 'center',
     },
     doneBtnText: { color: '#111827', fontSize: 16, lineHeight: 20, fontFamily: Fonts.poppinsBold },
+    codeBox: { alignItems: 'center', gap: 6, paddingVertical: 6 },
+    codeLabel: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppins, color: t.textSecondary, textAlign: 'center' },
+    codeText: { fontSize: 34, lineHeight: 42, letterSpacing: 8, fontFamily: Fonts.poppinsBold, color: t.textPrimary },
+    codeWait: { fontSize: 14, lineHeight: 20, fontFamily: Fonts.poppins, color: t.textSecondary },
     fallback: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 40 },
     fallbackText: { fontSize: 15, lineHeight: 19, fontFamily: Fonts.poppins, color: '#9CA3AF', textAlign: 'center' },
   });

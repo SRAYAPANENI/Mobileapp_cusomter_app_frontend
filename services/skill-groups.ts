@@ -1,4 +1,4 @@
-import { JobSkill, SkillPricing, Where, formPricing, notBookable } from './job-shape';
+import { InCare, JobSkill, SkillPricing, Where, caresOf, formPricing, notBookable } from './job-shape';
 
 // Which chosen skills can share one job — the server's rules
 // (skofy-backend/app/domain/skill_groups.py; keep the two alike, the server
@@ -68,6 +68,9 @@ export const groupVenues = (g: SkillGroup): string | null => (
 export const groupNotBookable = (g: SkillGroup, hosting: boolean) => notBookable(g.pricing, groupVenues(g), hosting);
 
 export const groupName = (g: SkillGroup) => g.skills.map((s) => s.name).join(', ');
+
+/** What the job's skills look after: answered for the customer (job-shape-picker). */
+export const groupCares = (g: SkillGroup): InCare[] => caresOf(g.skills);
 
 /** How one job's price is made up, when it has several skills. */
 export function groupPriceNote(g: SkillGroup): string | null {

@@ -45,16 +45,23 @@ interface Props {
   venues?: string | null;
   /** Work at the provider's place is open (App Settings). */
   hosting?: boolean;
+  /** What the skills look after (services/skill-groups.ts groupCares): one
+   * answers the question, several narrow it. Empty: the customer says. */
+  cares?: InCare[];
 }
 
 // Three plain questions instead of a form (docs/JOB_SHAPE_DESIGN.md): where,
 // how long, and what's left with the provider. The price unit follows from
 // them (services/job-shape.ts) and is explained in one line.
-export function JobShapePicker({ value, onChange, pricing, venues, hosting = true }: Props) {
-  const set = (patch: Partial<JobChoice>) => onChange(normalize({ ...value, ...patch }, pricing, venues, hosting));
+export function JobShapePicker({ value, onChange, pricing, venues, hosting = true, cares = [] }: Props) {
+  const set = (patch: Partial<JobChoice>) => onChange(normalize({ ...value, ...patch }, pricing, venues, hosting, cares));
   const rules = pricing ? PRICING_RULES[pricing] : null;
   const wheres = wheresFor(pricing, venues, hosting);
   const [picking, setPicking] = useState<{ field: 'startISO' | 'endISO'; step: 'day' | 'time'; dayISO?: string } | null>(null);
+  // What can be left in their care here: the skills' own answers when they
+  // say, else what the pricing allows; a home only at yours.
+  const careOptions = IN_CARE.filter((c) => (c.value !== 'HOME' || value.where === 'MY_PLACE')
+    && (cares.length ? cares.includes(c.value) : !rules || rules.inCares.includes(c.value)));
   const isDays = value.howLong === 'DAYS';
   const isHours = value.howLong === 'HOURS';
   const hours = bookedHours(value);
@@ -125,12 +132,16 @@ export function JobShapePicker({ value, onChange, pricing, venues, hosting = tru
         </View>
       )}
 
-      {value.where !== 'ONLINE' && (!rules || rules.inCares.length > 1) && (
+      {/* The skill already says what's in their care (pet boarding is a pet):
+          said, not asked. */}
+      {value.where !== 'ONLINE' && careOptions.length === 1 && cares.length > 0 && (
+        <ThemedText style={s.hint}>{IN_CARE.find((c) => c.value === value.inCare)?.hint}</ThemedText>
+      )}
+      {value.where !== 'ONLINE' && careOptions.length > 1 && (
         <>
           <ThemedText style={s.question}>Leaving anything in their care?</ThemedText>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
-            {IN_CARE.filter((c) => (c.value !== 'HOME' || value.where === 'MY_PLACE')
-              && (!rules || rules.inCares.includes(c.value))).map((c) => (
+            {careOptions.map((c) => (
               <TouchableOpacity key={c.value} style={[s.chip, s.small, value.inCare === c.value && s.chipOn]}
                 onPress={() => set({ inCare: c.value })} accessibilityHint={c.hint}>
                 <ThemedText style={[s.chipText, value.inCare === c.value && s.chipTextOn]}>{c.label}</ThemedText>

@@ -78,7 +78,19 @@ export function wheresFor(pricing?: SkillPricing | null, venues?: string | null,
 
 /** A skill as the form needs it. `pricing` as the server names it — it can
  * be one this form doesn't book (TRIP), or one newer than this app. */
-export interface JobSkill { id: string; name: string; pricing: string | null; venues: string | null }
+export interface JobSkill {
+  id: string; name: string; pricing: string | null; venues: string | null;
+  /** What it looks after (LIVING_BEING, HOME or ITEM) — then it isn't asked
+   * (skofy-backend app/domain/skill_care.py). */
+  cares_for?: string | null;
+}
+
+const CARE_VALUES: InCare[] = ['LIVING_BEING', 'ITEM', 'HOME'];
+
+/** What these skills look after, together — empty when none says. */
+export function caresOf(skills: { cares_for?: string | null }[]): InCare[] {
+  return [...new Set(skills.map((s) => s.cares_for).filter((c): c is InCare => CARE_VALUES.includes(c as InCare)))];
+}
 
 /** The pricing, when this form knows how to ask for it. */
 export function formPricing(pricing: string | null | undefined): SkillPricing | null {
@@ -101,7 +113,9 @@ export function notBookable(
 /** The choices still allowed with this one changed — online work has nothing
  * in care and no stays; a home can only be looked after at your place. With
  * the skill's pricing known, it decides how long and what fits. */
-export function normalize(choice: JobChoice, pricing?: SkillPricing | null, venues?: string | null, hosting = true): JobChoice {
+export function normalize(
+  choice: JobChoice, pricing?: SkillPricing | null, venues?: string | null, hosting = true, cares: InCare[] = [],
+): JobChoice {
   const next = { ...choice };
   const wheres = wheresFor(pricing, venues, hosting);
   if (!wheres.includes(next.where)) next.where = wheres[0];
@@ -114,6 +128,8 @@ export function normalize(choice: JobChoice, pricing?: SkillPricing | null, venu
     next.inCare = 'NONE';
     if (next.howLong === 'DAYS') next.howLong = 'HOURS';
   }
+  // What the skill looks after is the answer (the server says the same).
+  if (next.where !== 'ONLINE' && cares.length && !cares.includes(next.inCare)) next.inCare = cares[0];
   if (next.inCare === 'HOME' && next.where !== 'MY_PLACE') next.inCare = 'NONE';
   if (!pricing && next.howLong === 'ONCE' && bookedForSetTime(next)) next.howLong = 'HOURS';
   if (next.howLong === 'ONCE') { next.startISO = null; next.endISO = null; }

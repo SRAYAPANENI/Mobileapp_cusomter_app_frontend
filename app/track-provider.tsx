@@ -567,10 +567,16 @@ export default function TrackProviderScreen() {
     setRecipientName(j.pickup_details?.recipient_name ?? null);
   }, []);
 
-  // One-time: who's coming, and where they're headed
+  // Once: who's coming, and where they're headed — tried again until it's in.
+  // Opened from a notification the app is often only just starting (no
+  // network yet, the sign-in still being read), and a single failed try left
+  // the screen on "Getting the latest…" for good.
   useEffect(() => {
     if (!jobId) return;
-    SkoFyApi.jobs.get(jobId).then((j: any) => {
+    let stopped = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const attempt = (wait: number) => SkoFyApi.jobs.get(jobId).then((j: any) => {
+      if (stopped) return;
       if (j.assigned_provider) {
         setProvider({
           id: j.assigned_provider.provider_id,
@@ -597,11 +603,17 @@ export default function TrackProviderScreen() {
       applyPickupFields(j);
       setJobLoaded(true);
     }).catch((err) => {
-      console.error('Failed to fetch job/provider details for tracking:', err);
+      if (stopped) return;
+      console.warn('Tracking: job not loaded yet, trying again:', err?.error_code ?? err);
       if (err?.error_code === 'NOT_FOUND' || err?.error_code === 'FORBIDDEN') {
         setJobGone(true);
+        return;
       }
+      if (err?.error_code === 'SESSION_EXPIRED') return;
+      retry = setTimeout(() => { void attempt(Math.min(wait * 2, 15_000)); }, wait);
     });
+    void attempt(2_000);
+    return () => { stopped = true; if (retry) clearTimeout(retry); };
   }, [jobId]);
 
   // WebSocket: receive provider location in real-time (<200ms vs 2s HTTP poll)

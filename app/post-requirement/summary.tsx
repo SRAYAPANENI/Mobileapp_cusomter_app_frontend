@@ -5,7 +5,7 @@ import { JobShapePicker } from '@/components/job-shape-picker';
 import { CareSheetForm } from '@/components/care-sheet-form';
 import { CareSheet, EMPTY_CARE_SHEET, careSheetPayload, careSheetProblem } from '@/services/care-sheet';
 import { DEFAULT_CHOICE, JobChoice, deviceTimeZone, normalize, shapeFor } from '@/services/job-shape';
-import { SkillGroup, groupName, groupNotBookable, groupPriceNote, groupPricing, groupSkills, groupVenues } from '@/services/skill-groups';
+import { SkillGroup, groupName, groupNotBookable, groupCares, groupPriceNote, groupPricing, groupSkills, groupVenues } from '@/services/skill-groups';
 import { useJobSkills } from '@/hooks/use-job-skills';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, Fonts } from '@/constants/theme';
@@ -87,7 +87,7 @@ export default function JobSummaryScreen() {
     return groupSkills(chosen, hosting);
   }, [ordinary, skillsState, skills, data.skill_ids, data.skills, hosting]);
   const choiceOf = (g: SkillGroup): JobChoice =>
-    normalize(data.jobChoices[g.key] ?? { ...DEFAULT_CHOICE, where: data.startOnline ? 'ONLINE' : DEFAULT_CHOICE.where }, groupPricing(g), groupVenues(g), hosting);
+    normalize(data.jobChoices[g.key] ?? { ...DEFAULT_CHOICE, where: data.startOnline ? 'ONLINE' : DEFAULT_CHOICE.where }, groupPricing(g), groupVenues(g), hosting, groupCares(g));
   const careOf = (g: SkillGroup): CareSheet => data.careSheets[g.key] ?? EMPTY_CARE_SHEET;
   const changeChoice = (g: SkillGroup, next: JobChoice) => updateData({ jobChoices: { ...data.jobChoices, [g.key]: next } });
   const changeCare = (g: SkillGroup, next: CareSheet) => updateData({ careSheets: { ...data.careSheets, [g.key]: next } });
@@ -465,7 +465,7 @@ export default function JobSummaryScreen() {
                       <SeveralSkillsPriceNote skillIds={g.skills.map((sk) => sk.id)} unit={g.pricing}
                         lat={data.lat ?? null} lng={data.lng ?? null} />
                     )}
-                    <JobShapePicker value={choice} onChange={(next) => changeChoice(g, next)} pricing={groupPricing(g)} venues={groupVenues(g)} hosting={hosting} />
+                    <JobShapePicker value={choice} onChange={(next) => changeChoice(g, next)} pricing={groupPricing(g)} venues={groupVenues(g)} hosting={hosting} cares={groupCares(g)} />
                     <CareSheetForm custody={choice.inCare} value={careOf(g)} onChange={(next) => changeCare(g, next)} />
                   </>
                 )}

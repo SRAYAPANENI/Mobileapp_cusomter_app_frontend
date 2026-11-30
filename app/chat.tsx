@@ -250,6 +250,9 @@ export default function ChatScreen() {
   const [businessName, setBusinessName] = useState<string | null>(null);
   const [serverContactOpen, setServerContactOpen] = useState<boolean | null>(null);
   const contactOpen = jobStatus === null || (serverContactOpen ?? jobContactOpen(jobStatus));
+  // Known to be open: until the job's status is in, the header shows no call
+  // button or "Online" — a closed job opened from a notification flashed them.
+  const contactKnownOpen = jobStatus !== null && contactOpen;
   // Done and closed: "Book again" under the closed note — the same as Home's,
   // sent to this provider only.
   // From the job itself, not the `id` param — not every way in passes one.
@@ -629,9 +632,10 @@ export default function ChatScreen() {
     cleanupCall();
   };
 
-  const refreshJobStatus = () => {
-    if (!jobId) return;
-    SkoFyApi.jobs.get(jobId)
+  /** True once it's known (or the job isn't theirs any more): a retry stops. */
+  const refreshJobStatus = (): Promise<boolean> => {
+    if (!jobId) return Promise.resolve(true);
+    return SkoFyApi.jobs.get(jobId)
       .then((job: any) => {
         if (job?.status) setJobStatus(job.status);
         setBusinessName(job?.business_name ?? null);
@@ -639,12 +643,31 @@ export default function ChatScreen() {
         setProviderId(job?.can_book_again === false ? null : job?.assigned_provider?.provider_id ?? null);
         // The server's word on it — a finished job reopens for a guarantee fix.
         setServerContactOpen(typeof job?.contact_open === 'boolean' ? job.contact_open : null);
+        return true;
       })
       // No longer part of this job (e.g. it reopened to another provider).
-      .catch((err: any) => { if (err?.error_code === 'FORBIDDEN') setJobStatus('CLOSED'); });
+      .catch((err: any) => {
+        if (err?.error_code === 'FORBIDDEN' || err?.error_code === 'NOT_FOUND') { setJobStatus('CLOSED'); return true; }
+        return err?.error_code === 'SESSION_EXPIRED';
+      });
   };
-  refreshJobStatusRef.current = refreshJobStatus;
-  useEffect(() => { refreshJobStatus(); }, [jobId]);
+  refreshJobStatusRef.current = () => { void refreshJobStatus(); };
+  // Tried again until it's in: opened from a notification the app is often
+  // only just starting, and until the status is known the call button stays
+  // hidden (contactKnownOpen).
+  useEffect(() => {
+    if (!jobId) return;
+    let stopped = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const attempt = (wait: number) => {
+      void refreshJobStatus().then((done) => {
+        if (!done && !stopped) retry = setTimeout(() => attempt(Math.min(wait * 2, 15_000)), wait);
+      });
+    };
+    attempt(2_000);
+    return () => { stopped = true; if (retry) clearTimeout(retry); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobId]);
 
   const handleEndCall = (reason?: unknown) => {
     clearCallTimeout();
@@ -1177,19 +1200,21 @@ export default function ChatScreen() {
               source={{ uri: profileImage }}
               style={styles.avatar}
             />
-            {isOtherOnline && <View style={styles.onlineBadge} />}
+            {isOtherOnline && contactKnownOpen && <View style={styles.onlineBadge} />}
           </View>
-          <View>
-            <ThemedText style={styles.userName}>{name}</ThemedText>
-            <ThemedText style={[styles.userStatus, !isOtherOnline && !showTyping && styles.userStatusOffline]}>
-              {showTyping ? 'typing…' : isOtherOnline ? 'Online' : profession}
+          {/* Takes what's left, so a long title stops short of the call button. */}
+          <View style={styles.nameColumn}>
+            <ThemedText style={styles.userName} numberOfLines={1}>{name}</ThemedText>
+            <ThemedText style={[styles.userStatus, !(isOtherOnline && contactKnownOpen) && !showTyping && styles.userStatusOffline]} numberOfLines={1}>
+              {showTyping ? 'typing…' : isOtherOnline && contactKnownOpen ? 'Online' : profession}
             </ThemedText>
           </View>
         </View>
 
-        {callingEnabled && (
-          <TouchableOpacity style={styles.menuButton} onPress={handleStartCall} disabled={callState !== 'idle' || !contactOpen}>
-            <Phone size={20} color={callState === 'idle' && contactOpen ? '#000' : '#9CA3AF'} />
+        {/* A closed job has no calls: no button, rather than a greyed one. */}
+        {callingEnabled && contactKnownOpen && (
+          <TouchableOpacity style={styles.menuButton} onPress={handleStartCall} disabled={callState !== 'idle'}>
+            <Phone size={20} color={callState === 'idle' ? '#000' : '#9CA3AF'} />
           </TouchableOpacity>
         )}
       </View>
@@ -1357,6 +1382,7 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     fontFamily: Fonts.poppins,
     color: '#10B981',
   },
+  nameColumn: { flex: 1, minWidth: 0, marginRight: 8 },
   userStatusOffline: {
     color: t.textSecondary,
   },
