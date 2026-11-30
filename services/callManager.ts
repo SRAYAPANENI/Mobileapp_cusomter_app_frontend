@@ -538,8 +538,11 @@ async function showJobStartedNotification(jobId: string, providerName: string) {
   });
 }
 
-function openChatForJobStarted(jobId: string, providerName: string) {
-  safeNavigate(() => openScreen('/chat', jobId, { jobId, name: providerName }));
+/** "Work has started": the job's tracking screen — where it is, with Chat a
+ * tap away — the same place the notifications list opens. It used to open
+ * the chat, so a late tap landed on a closed conversation. */
+function openChatForJobStarted(jobId: string, _providerName: string) {
+  safeNavigate(() => openJobScreen('/track-provider', jobId));
 }
 
 const JOB_UPDATE_CHANNEL_ID = 'job_updates_v2';
@@ -646,10 +649,12 @@ async function showJobUpdateNotification(jobId: string, title: string, body: str
     visibility: AndroidVisibility.PUBLIC,
   });
   await notifee.displayNotification({
-    id: `job-update-${jobId}`,
+    // Not every update is a job's (Terms, a regular booking answered, a
+    // strike): keyed by where it opens then, so a tap still goes somewhere.
+    id: `job-update-${jobId || route}`,
     title,
     body,
-    data: { jobUpdateJobId: jobId, jobUpdateRoute: route } as any,
+    data: { jobUpdateJobId: jobId || '', jobUpdateRoute: route } as any,
     android: {
       channelId: JOB_UPDATE_CHANNEL_ID,
       pressAction: { id: 'default' },
@@ -659,7 +664,8 @@ async function showJobUpdateNotification(jobId: string, title: string, body: str
 }
 
 function openJobUpdate(jobId: string, route: string) {
-  safeNavigate(() => openJobScreen(route, jobId));
+  // No job (Terms, Regular bookings, Account standing): the screen itself.
+  safeNavigate(() => (jobId ? openJobScreen(route, jobId) : router.push(route as any)));
 }
 
 const ADMIN_BROADCAST_CHANNEL_ID = 'admin_broadcasts_v2';
@@ -821,10 +827,12 @@ function handleNotifeeEvent(type: EventType, detail: any) {
     return;
   }
 
+  // Keyed on its route: one with no job (an empty id) used to be a dead tap.
   const jobUpdateJobId = detail.notification?.data?.jobUpdateJobId as string | undefined;
-  if (jobUpdateJobId && (type === EventType.PRESS || type === EventType.ACTION_PRESS)) {
-    const route = (detail.notification?.data?.jobUpdateRoute as string) || '/my-jobs';
-    openJobUpdate(jobUpdateJobId, route);
+  const jobUpdateRoute = detail.notification?.data?.jobUpdateRoute as string | undefined;
+  if ((jobUpdateJobId || jobUpdateRoute) && (type === EventType.PRESS || type === EventType.ACTION_PRESS)) {
+    const route = jobUpdateRoute || '/my-jobs';
+    openJobUpdate(jobUpdateJobId || '', route);
     if (detail.notification?.id) notifee.cancelNotification(detail.notification.id);
     return;
   }
@@ -914,9 +922,10 @@ export async function handleInitialNotification(): Promise<boolean> {
       return true;
     }
     const jobUpdateJobId = initial.notification?.data?.jobUpdateJobId as string | undefined;
-    if (jobUpdateJobId) {
-      const route = (initial.notification?.data?.jobUpdateRoute as string) || '/my-jobs';
-      openJobUpdate(jobUpdateJobId, route);
+    const jobUpdateRoute = initial.notification?.data?.jobUpdateRoute as string | undefined;
+    if (jobUpdateJobId || jobUpdateRoute) {
+      const route = jobUpdateRoute || '/my-jobs';
+      openJobUpdate(jobUpdateJobId || '', route);
       if (initial.notification?.id) notifee.cancelNotification(initial.notification.id);
       return true;
     }

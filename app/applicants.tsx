@@ -146,7 +146,7 @@ function ApplicantCard({
             <View style={styles.vehicleRow}>
               <AlertTriangle size={12} color="#B45309" />
               <ThemedText style={[styles.vehicleText, { color: '#B45309' }]} numberOfLines={2}>
-                No checked vehicle for this size yet — can't be hired until there is
+                No checked vehicle for this size yet — can&apos;t be hired until there is
               </ThemedText>
             </View>
           )}
@@ -429,6 +429,14 @@ export default function ApplicantsScreen() {
       loadApplicants();
     }, [loadApplicants])
   );
+  // Couldn't load (opened from a notification while the app was still
+  // starting, or a blip): tried again by itself, not only by pulling down.
+  React.useEffect(() => {
+    if (!loadError) return;
+    const again = setTimeout(() => loadApplicants(), 4000);
+    return () => clearTimeout(again);
+  }, [loadError, loadApplicants]);
+
   // Live: someone applied or withdrew — the list follows at once, so a
   // withdrawn applicant is gone before anyone taps Hire on them.
   useJobEvents(jobId, (type) => { if (type === 'applicants_changed') loadApplicants(); });
@@ -540,11 +548,17 @@ export default function ApplicantsScreen() {
               ? 'This job is under dispute review.'
               : 'This job has expired.'}
           </ThemedText>
+          {/* Done or under review: the job itself (rate it, book again, the
+              review). Cancelled or expired has nothing there: My Jobs. */}
           <TouchableOpacity
             style={{ backgroundColor: '#FFCE48', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24 }}
-            onPress={() => router.replace('/my-jobs' as any)}
+            onPress={() => (jobStatus === 'COMPLETED' || jobStatus === 'DISPUTED'
+              ? router.replace({ pathname: '/track-provider', params: { jobId: jobId ?? '' } } as any)
+              : router.replace('/my-jobs' as any))}
           >
-            <ThemedText style={{ fontWeight: '700', color: '#111827' }}>Go to My Jobs</ThemedText>
+            <ThemedText style={{ fontWeight: '700', color: '#111827' }}>
+              {jobStatus === 'COMPLETED' || jobStatus === 'DISPUTED' ? 'View the job' : 'Go to My Jobs'}
+            </ThemedText>
           </TouchableOpacity>
         </View>
       ) : jobStatus && ALREADY_HIRED_STATUSES.includes(jobStatus) ? (
@@ -554,7 +568,7 @@ export default function ApplicantsScreen() {
         // of a tappable list that can only ever fail.
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40, gap: 16 }}>
           <ThemedText style={{ fontSize: 16, color: '#6B7280', textAlign: 'center' }}>
-            You've already hired a provider for this job.
+            You&apos;ve already hired a provider for this job.
           </ThemedText>
           <TouchableOpacity
             style={{ backgroundColor: '#FFCE48', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24 }}

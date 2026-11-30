@@ -109,6 +109,7 @@ export default function EditJobScreen() {
   // and a way to load again after being offline.
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const autoTriesRef = useRef(0);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [wasExpired, setWasExpired] = useState(false);
@@ -205,7 +206,9 @@ export default function EditJobScreen() {
         // "Edit & Repost" on an expired job always dead-ended even though
         // the backend fully supports it.
         if (job.status !== 'POSTED' && job.status !== 'DISTRIBUTED' && job.status !== 'EXPIRED') {
-          setLoadError(true);
+          // Moved on since (hired, cancelled, done) — a late "deadline passed"
+          // tap: the job itself, which shows where it is, not an error.
+          router.replace({ pathname: '/track-provider', params: { jobId } } as any);
           return;
         }
         setWasExpired(job.status === 'EXPIRED');
@@ -237,9 +240,16 @@ export default function EditJobScreen() {
           setTimeMinute(parsed.timeMinute);
           setTimePeriod(parsed.timePeriod);
         }
+        setLoading(false);
       } catch {
+        // Opened from a notification while the app was still starting: tried
+        // again by itself a few times before saying it couldn't load.
+        if (autoTriesRef.current < 3) {
+          autoTriesRef.current += 1;
+          setTimeout(() => setReloadKey((k) => k + 1), 1500 * autoTriesRef.current);
+          return;
+        }
         setLoadError(true);
-      } finally {
         setLoading(false);
       }
     })();
@@ -250,8 +260,9 @@ export default function EditJobScreen() {
       alert.show(
         'error',
         "Can't Edit This Job",
-        'This job can no longer be edited — it may already have a provider hired, or it couldn\'t be loaded.',
-        [{ text: 'Go Back', onPress: () => router.back() }],
+        "This job couldn't be loaded. Check your connection and try again.",
+        // Opened from a notification there may be nothing to go back to.
+        [{ text: 'Go Back', onPress: () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home' as any)) }],
       );
     }
   }, [loadError]);

@@ -206,6 +206,12 @@ export default function NotificationsScreen() {
       setViewerImage(item.image_url);
       return;
     }
+    // Not about a job (a regular booking answered, a strike): where its push opens.
+    if (!item.job_id) {
+      const route = jobUpdateRoute(item.notif_type);
+      if (route) router.push(route as any);
+      return;
+    }
     if (item.job_id) {
       switch (item.notif_type) {
         case 'new_applicant':
