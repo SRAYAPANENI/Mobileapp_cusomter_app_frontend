@@ -70,20 +70,43 @@ export function useTypingShown() {
 
 const NEAR_BOTTOM = 120;
 
+type ScrollEvent = { nativeEvent: NativeScrollEvent };
+
 /** The typing bubble grows the list: someone reading older messages must not
- * be pulled to the bottom by it. `follows()` says whether a change of the
- * list's size should scroll to the end. */
+ * be pulled to the bottom by it, and anyone else must see it. `follows()`
+ * says whether a change of the list's size should scroll to the end.
+ *
+ * Where they are is taken from their own scrolling only — a drag and the
+ * momentum after it (spread `scrollProps` on the list). The list's own
+ * animated scrolls to the end used to count too: their throttled events stop
+ * part-way, so it thought they'd scrolled up, and the dots appeared below the
+ * screen. */
 export function useTypingScroll(shown: boolean, messageCount: number) {
   const nearBottom = useRef(true);
+  const touching = useRef(false);
   const last = useRef({ shown, messageCount });
 
-  const onScroll = (e: NativeScrollEvent) => {
+  const measure = (e: NativeScrollEvent) => {
     nearBottom.current = e.contentSize.height - e.contentOffset.y - e.layoutMeasurement.height < NEAR_BOTTOM;
+  };
+  const onScroll = (e: NativeScrollEvent) => { if (touching.current) measure(e); };
+  const scrollProps = {
+    onScrollBeginDrag: () => { touching.current = true; },
+    onScrollEndDrag: ({ nativeEvent }: ScrollEvent) => { measure(nativeEvent); touching.current = false; },
+    onMomentumScrollBegin: () => { touching.current = true; },
+    onMomentumScrollEnd: ({ nativeEvent }: ScrollEvent) => { measure(nativeEvent); touching.current = false; },
   };
   const follows = () => {
     const onlyTyping = last.current.shown !== shown && last.current.messageCount === messageCount;
     last.current = { shown, messageCount };
-    return !onlyTyping || nearBottom.current;
+    const yes = !onlyTyping || nearBottom.current;
+    // It's about to scroll to the end.
+    if (yes) nearBottom.current = true;
+    return yes;
   };
-  return { onScroll, follows };
+  /** Whether a change of the list's height (the keyboard opening or, on a
+   * drag, closing) should scroll to the end: not while their finger is on
+   * the list, nor while they're reading older messages. */
+  const followsResize = () => nearBottom.current && !touching.current;
+  return { onScroll, scrollProps, follows, followsResize };
 }

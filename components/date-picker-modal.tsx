@@ -3,7 +3,6 @@ import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dimensions, StyleSheet, TouchableOpacity, View } from 'react-native';
-import Animated, { SlideInUp } from 'react-native-reanimated';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { padBottom, useBottomInset } from '@/hooks/use-bottom-inset';
 
@@ -87,7 +86,10 @@ export function DatePickerModal({ visible, onClose, selectedDateLabel, onSelect,
   return (
     <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={visible} animationType="fade" transparent onClose={onClose}>
       <View style={styles.modalOverlay}>
-        <Animated.View onStartShouldSetResponder={() => true} entering={SlideInUp} style={padBottom(styles.modalContent, bottomInset)}>
+        {/* No slide-in (entering=): it fixed the height of the sheet on its first frame,
+            before the times were laid out, so the rest ran off the screen and
+            took the button with it. */}
+        <View onStartShouldSetResponder={() => true} style={padBottom(styles.modalContent, bottomInset)}>
           <View style={styles.modalHeader}>
             <ThemedText style={styles.modalTitle}>Select Date</ThemedText>
             <TouchableOpacity onPress={onClose}>
@@ -136,7 +138,7 @@ export function DatePickerModal({ visible, onClose, selectedDateLabel, onSelect,
               );
             })}
           </View>
-        </Animated.View>
+        </View>
       </View>
     </Popup>
   );

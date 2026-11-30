@@ -24,6 +24,8 @@ interface CallOverlayProps {
   callState: CallState;
   name: string;
   profileImage?: string | null;
+  /** A call with Dodorez Support: the Dodorez logo, never a person's photo. */
+  fromDodorez?: boolean;
   isMuted: boolean;
   isSpeakerOn: boolean;
   callDuration: number;
@@ -49,6 +51,12 @@ interface CallOverlayProps {
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const BRAND = '#FFCE48';
 const DARK = '#0B0B0F';
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? '?').slice(0, 2);
+  return letters.toUpperCase();
+}
 
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -120,7 +128,7 @@ function FloatingIcon({
 }
 
 export function CallOverlay({
-  callState, answered = true, name, profileImage, isMuted, isSpeakerOn, callDuration, remoteRinging, reconnecting, endedLabel, recorded, themeColors: _themeColors,
+  callState, answered = true, name, profileImage, fromDodorez = false, isMuted, isSpeakerOn, callDuration, remoteRinging, reconnecting, endedLabel, recorded, themeColors: _themeColors,
   onAccept, onDecline, onEnd, onToggleMute, onToggleSpeaker,
 }: CallOverlayProps) {
   if (callState === 'idle') return null;
@@ -170,10 +178,17 @@ export function CallOverlay({
               <PulsingRing delay={1400} />
             </>
           )}
-          <Image
-            source={profileImage ? { uri: profileImage } : require('@/assets/images/icon-mark.png')}
-            style={styles.avatar}
-          />
+          {/* Support: the logo. A person: their photo, else their initials — the
+              logo there read as Dodorez calling. */}
+          {fromDodorez ? (
+            <Image source={require('@/assets/images/icon-mark.png')} style={styles.avatar} accessibilityLabel="Dodorez" />
+          ) : profileImage ? (
+            <Image source={{ uri: profileImage }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, styles.initialsCircle]}>
+              <ThemedText style={styles.initials}>{initialsOf(name)}</ThemedText>
+            </View>
+          )}
         </View>
         <ThemedText style={styles.name}>{name}</ThemedText>
         <ThemedText style={styles.status}>{statusText}</ThemedText>
@@ -281,6 +296,8 @@ const styles = StyleSheet.create({
     borderRadius: 60,
     backgroundColor: '#1F2024',
   },
+  initialsCircle: { alignItems: 'center', justifyContent: 'center', backgroundColor: BRAND },
+  initials: { fontSize: 40, lineHeight: 48, fontFamily: Fonts.poppinsBold, color: DARK },
   name: {
     fontSize: 24,
     lineHeight: 30,

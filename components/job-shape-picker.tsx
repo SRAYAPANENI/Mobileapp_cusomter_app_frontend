@@ -146,7 +146,7 @@ export function JobShapePicker({ value, onChange, pricing, venues, hosting = tru
       <ThemedText style={s.hint}>{priceHint(value, pricing)}</ThemedText>
       {(value.inCare === 'LIVING_BEING' || value.inCare === 'HOME') && (
         <ThemedText style={s.hint}>
-          Only background-checked providers can take this. You'll get photos at hand-over{value.howLong !== 'ONCE' ? ' and at least one update a day' : ''}.
+          Only background-checked providers can take this. You&apos;ll get photos at hand-over{value.howLong !== 'ONCE' ? ' and at least one update a day' : ''}.
         </ThemedText>
       )}
 
@@ -162,6 +162,7 @@ export function JobShapePicker({ value, onChange, pricing, venues, hosting = tru
         visible={picking?.step === 'time'}
         onClose={() => setPicking(null)}
         selectedDateISO={picking?.dayISO ?? null}
+        notBeforeISO={picking?.field === 'endISO' ? value.startISO : null}
         title={picking?.field === 'endISO' ? (isDays ? 'Pick-up time' : 'Ends at') : (isDays ? 'Drop-off time' : 'Starts at')}
         onConfirm={(_label, hour, minute, period, day) => {
           if (!picking) return;

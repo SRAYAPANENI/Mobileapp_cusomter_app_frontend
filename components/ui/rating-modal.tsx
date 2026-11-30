@@ -6,7 +6,7 @@ import { ThemedText } from '../themed-text';
 import { Fonts } from '@/constants/theme';
 import { Star, CheckCircle2 } from 'lucide-react-native';
 import { NO_OFF_APP_ANSWER, OffAppAnswer, OffAppQuestion } from '@/components/off-app-question';
-import Animated, { SlideInDown, FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { useIsFocused } from '@react-navigation/native';
 import { Popup } from '@/components/popup';
@@ -82,8 +82,9 @@ export function RatingModal({ visible, onClose, onSubmit, providerName, onSkip, 
     <Popup closeOn={submitting ? 'none' : 'back'} visible={visible && inView} transparent animationType="fade" onClose={isSubmitted ? onClose : onSkip}>
       <KeyboardAvoidingView style={styles.overlay} behavior="padding" automaticOffset>
         {!isSubmitted ? (
-          <Animated.View entering={SlideInDown.duration(260)} style={styles.card}>
-            {/* Taller than a small phone, or with the keyboard up: it scrolls. */}
+          <View style={styles.card}>
+            {/* No slide-in: it can fix the card's height before its content is laid out.
+                Taller than a small phone, or with the keyboard up: it scrolls. */}
             <ScrollView
               style={styles.scroll}
               contentContainerStyle={styles.scrollContent}
@@ -153,7 +154,7 @@ export function RatingModal({ visible, onClose, onSubmit, providerName, onSkip, 
               <ThemedText style={styles.skipButtonText}>Maybe later</ThemedText>
             </TouchableOpacity>
             </ScrollView>
-          </Animated.View>
+          </View>
         ) : (
           <Animated.View entering={FadeIn.duration(200)} style={styles.successCard}>
             <View style={styles.successIconContainer}>

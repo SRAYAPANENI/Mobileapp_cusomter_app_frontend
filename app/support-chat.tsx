@@ -204,6 +204,12 @@ export default function SupportChatScreen() {
     paramTicketId ? 'chat' : jobId ? 'faq' : 'pick'
   );
   const [assignedAdminName, setAssignedAdminName] = useState<string | null>(null);
+  // Resolved or closed: read-only for everyone — no messages, photos or calls
+  // (the server refuses them). More help is a new request.
+  const [closed, setClosed] = useState(false);
+  // The job the ticket is about (it may have been opened from the Help list,
+  // with no job passed in): a new request about the same job keeps that link.
+  const [ticketJobId, setTicketJobId] = useState<string | null>(null);
   const [viewedFaqs, setViewedFaqs] = useState<string[]>([]);
   // Brief window while "I still need help" opens the ticket — the send
   // button waits so a fast first message can't create a second ticket.
@@ -290,6 +296,8 @@ export default function SupportChatScreen() {
       if (agentCount > agentCountRef.current) setAgentTyping(false);
       agentCountRef.current = agentCount;
       setAssignedAdminName(ticket.assigned_admin_name ?? null);
+      setClosed(ticket.status === 'RESOLVED' || ticket.status === 'CLOSED');
+      setTicketJobId(ticket.job_id ? String(ticket.job_id) : null);
     } catch (err) {
       // A background refresh failing silently and retrying next poll is
       // fine — no need to interrupt the user every 8s over a blip.
@@ -366,6 +374,12 @@ export default function SupportChatScreen() {
       // about what happened, and give the text back so it's not lost.
       setThread(prev => prev.filter(m => m.id !== optimisticId));
       setInputText(text);
+      if ((err as any)?.error_code === 'TICKET_CLOSED') {
+        // Closed while this screen was open: show it as closed; their text stays in the box.
+        setClosed(true);
+        if (ticketId) void loadTicket(ticketId);
+        return;
+      }
       alert.show('error', 'Message Not Sent', "Couldn't reach support right now. Please try again.", undefined, 2500);
     } finally {
       setSending(false);
@@ -410,6 +424,11 @@ export default function SupportChatScreen() {
       }
     } catch (err: any) {
       console.error('Failed to send support photo:', err);
+      if (err?.error_code === 'TICKET_CLOSED') {
+        setClosed(true);
+        if (ticketId) void loadTicket(ticketId);
+        return;
+      }
       alert.show('error', 'Photo Not Sent', err?.message ?? "Couldn't send the photo. Please try again.", undefined, 3000);
     } finally {
       setSending(false);
@@ -564,16 +583,16 @@ export default function SupportChatScreen() {
           <View>
             <ThemedText style={styles.headerTitle}>Dodorez Support</ThemedText>
             <View style={styles.onlineBadgeRow}>
-              <View style={styles.onlineDot} />
+              <View style={[styles.onlineDot, closed && styles.closedDot]} />
               <ThemedText style={styles.headerStatus}>
-                {agentTyping ? 'typing…' : assignedAdminName ? `Chatting with ${assignedAdminName}` : 'Online'}
+                {closed ? 'Request closed' : agentTyping ? 'typing…' : assignedAdminName ? `Chatting with ${assignedAdminName}` : 'Online'}
               </ThemedText>
             </View>
           </View>
         </View>
 
-        {/* Call the agent handling this ticket — once someone has it. */}
-        {ticketId ? (
+        {/* Call the agent handling this ticket — once someone has it; never once it's closed. */}
+        {ticketId && !closed ? (
           <TouchableOpacity
             style={[styles.menuButton, { opacity: supportCall.status?.can_call ? 1 : 0.35 }]}
             onPress={onCallPress}
@@ -603,6 +622,9 @@ export default function SupportChatScreen() {
             if (typingScroll.follows()) flatListRef.current?.scrollToEnd({ animated: true });
           }}
           onScroll={({ nativeEvent }) => typingScroll.onScroll(nativeEvent)}
+          {...typingScroll.scrollProps}
+          // The keyboard opening shrinks the list: keep the newest in view.
+          onLayout={() => { if (typingScroll.followsResize()) flatListRef.current?.scrollToEnd({ animated: true }); }}
           scrollEventThrottle={200}
           ListFooterComponent={agentTyping ? (
             <View style={styles.typingRow}>
@@ -654,6 +676,20 @@ export default function SupportChatScreen() {
             <ThemedText style={styles.selfHelpYesBtnText}>Done</ThemedText>
           </TouchableOpacity>
         </View>
+      ) : closed ? (
+        <View style={padBottom(styles.categoryContainer, bottomInset)}>
+          <ThemedText style={styles.closedText}>This request is closed, so no more messages or calls on it.</ThemedText>
+          <TouchableOpacity
+            style={styles.doneBtn}
+            onPress={() => {
+              const about = jobId || ticketJobId;
+              router.replace({ pathname: '/support-chat', params: about ? { jobId: about } : {} } as any);
+            }}
+            activeOpacity={0.85}
+          >
+            <ThemedText style={styles.selfHelpYesBtnText}>Start a new request</ThemedText>
+          </TouchableOpacity>
+        </View>
       ) : (
       <View style={padBottom(styles.inputContainer, bottomInset)}>
         <TouchableOpacity
@@ -683,6 +719,7 @@ export default function SupportChatScreen() {
       )}
       <CallOverlay
         callState={supportCall.callState}
+        fromDodorez
         name={supportCall.call?.agent_name ?? supportCall.status?.agent_name ?? 'Dodorez Support'}
         isMuted={supportCall.muted}
         isSpeakerOn={supportCall.speaker}
@@ -731,6 +768,7 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
   headerTitle: { fontSize: 16, fontFamily: Fonts.poppinsBold, color: t.textPrimary },
   onlineBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#10B981' },
+  closedDot: { backgroundColor: '#9CA3AF' },
   headerStatus: { fontSize: 12, fontFamily: Fonts.poppins, color: '#10B981' },
   menuButton: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-end' },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
@@ -753,6 +791,7 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
   inputContainer: { flexDirection: 'row', alignItems: 'flex-end', padding: 16, backgroundColor: t.card, borderTopWidth: 1, borderTopColor: t.borderSubtle },
   categoryContainer: { padding: 16, backgroundColor: t.card, borderTopWidth: 1, borderTopColor: t.borderSubtle },
   categoryPrompt: { fontSize: 13, fontFamily: Fonts.poppinsSemiBold, color: t.textMuted, marginBottom: 10 },
+  closedText: { fontSize: 13.5, lineHeight: 20, fontFamily: Fonts.poppins, color: t.textMuted, textAlign: 'center', marginBottom: 12 },
   categoryChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   categoryChip: { backgroundColor: t.inputFilled, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: t.borderSubtle },
   categoryChipText: { fontSize: 13, fontFamily: Fonts.poppinsSemiBold, color: t.textPrimary },

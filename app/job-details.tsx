@@ -6,7 +6,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SkoFyApi } from '@/services/api';
-import { openDirections } from '@/services/directions';
+import { openHostDirections } from '@/services/directions';
 import { kmToMiles } from '@/services/units';
 import { Image } from 'expo-image';
 import { usePhotoPicker } from '@/components/photo-picker';
@@ -382,7 +382,7 @@ export default function JobDetailsScreen() {
           {(!!job.host_address || job.host_lat != null) && (
             <TouchableOpacity
               style={[styles.metaRow, { marginTop: 8 }]}
-              onPress={() => openDirections(job.host_address ?? null, job.host_lat, job.host_lng).catch(() =>
+              onPress={() => openHostDirections(job).catch(() =>
                 alert.show('error', 'No maps app', 'We couldn’t open directions on this phone.'))}
               accessibilityRole="link"
             >

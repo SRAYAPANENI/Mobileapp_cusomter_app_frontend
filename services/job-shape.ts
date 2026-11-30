@@ -150,7 +150,12 @@ export function endAfter(startISO: string, hours: number): string {
  * an "until" left on the old day made it days long without anyone choosing
  * that. One too long to be booked is chosen again. */
 export function withStart(choice: JobChoice, startISO: string): JobChoice {
-  if (choice.howLong !== 'HOURS') return { ...choice, startISO };
+  if (choice.howLong !== 'HOURS') {
+    // Moved to (or past) the end already chosen: that end no longer fits — it's
+    // asked again, rather than left standing as an error.
+    const endFits = !choice.endISO || new Date(choice.endISO).getTime() > new Date(startISO).getTime();
+    return { ...choice, startISO, endISO: endFits ? choice.endISO : null };
+  }
   const hours = bookedHours(choice);
   return { ...choice, startISO, endISO: hours !== null && hours <= MAX_HOURS ? endAfter(startISO, hours) : null };
 }

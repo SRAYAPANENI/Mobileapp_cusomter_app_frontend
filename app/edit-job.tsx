@@ -574,6 +574,7 @@ export default function EditJobScreen() {
         visible={showEndTimePicker}
         onClose={() => setShowEndTimePicker(false)}
         title="When it ends"
+        notBeforeISO={startNow()}
         initialHour={endHour}
         initialMinute={endMinute}
         initialPeriod={endPeriod}

@@ -5,7 +5,7 @@ import { useHirePayment } from '@/hooks/use-hire-payment';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import type { CareJob } from '@/hooks/use-care-job';
 import { BookingSummary, SkoFyApi } from '@/services/api';
-import { openDirections } from '@/services/directions';
+import { openHostDirections } from '@/services/directions';
 import { BookingCheckout } from '@/components/booking-checkout';
 import { Image } from 'expo-image';
 import { usePhotoViewer } from '@/components/photo-viewer';
@@ -64,7 +64,8 @@ export function CarePanel({ jobId, care, onMessage }: Props) {
        job.shape?.ends_at && `${inCare ? 'Pick-up' : 'Ends'} ${when(job.shape.ends_at)}`].filter(Boolean).join('  ·  ')
     : job.shape?.ends_at ? `Pick-up ${when(job.shape.ends_at)}` : '';
   const directions = () => {
-    openDirections(job.host_address ?? null, job.host_lat, job.host_lng)
+    // In the app, sharing the trip with the provider; the phone's maps with only an address.
+    openHostDirections({ ...job, id: job.id ?? jobId })
       .catch(() => onMessage('error', 'No maps app', 'We couldn’t open directions on this phone.'));
   };
   // Pickup & Delivery: nobody meets at the start — the code is the drop-off's.

@@ -1238,7 +1238,9 @@ export default function ChatScreen() {
           if (!follows) return;
           flatListRef.current?.scrollToEnd({ animated: true });
         }}
-        onLayout={() => flatListRef.current?.scrollToEnd({ animated: true })}
+        // The keyboard opening shrinks the list: keep the newest in view.
+        onLayout={() => { if (typingScroll.followsResize()) flatListRef.current?.scrollToEnd({ animated: true }); }}
+        {...typingScroll.scrollProps}
         keyboardDismissMode="on-drag"
         onScroll={({ nativeEvent }) => {
           typingScroll.onScroll(nativeEvent);

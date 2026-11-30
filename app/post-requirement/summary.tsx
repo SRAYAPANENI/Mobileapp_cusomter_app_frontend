@@ -72,9 +72,15 @@ export default function JobSummaryScreen() {
   // share a price or a place (services/skill-groups.ts).
   const groups = React.useMemo<SkillGroup[]>(() => {
     if (!ordinary || skillsState !== 'ready') return [];
-    const chosen = data.skill_ids.map((id) => skills.find((sk) => sk.id === id)).filter((sk) => !!sk);
-    // Chosen by name while the list couldn't load. Never one they didn't choose.
-    for (const name of data.skill_ids.length ? [] : data.skills) {
+    // What's posted is what they see chosen (the skills' names on the last
+    // screen): the ids only find them. The two drift apart when the list
+    // couldn't load there — a skill removed by name kept its id (and was
+    // posted anyway), one added by name had none (and was dropped).
+    const shown = new Set(data.skills.map((n) => n.toLowerCase()));
+    const chosen = data.skill_ids.map((id) => skills.find((sk) => sk.id === id))
+      .filter((sk): sk is NonNullable<typeof sk> => !!sk && (shown.size === 0 || shown.has(sk.name.toLowerCase())));
+    for (const name of data.skills) {
+      if (chosen.some((c) => c.name.toLowerCase() === name.toLowerCase())) continue;
       const sk = skills.find((x) => x.name.toLowerCase() === name.toLowerCase());
       if (sk) chosen.push(sk);
     }
