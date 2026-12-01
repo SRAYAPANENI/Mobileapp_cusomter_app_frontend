@@ -25,9 +25,9 @@ import { JobSkill, PRICING_RULES } from '@/services/job-shape';
 import { groupPricing, groupSkills } from '@/services/skill-groups';
 import { CatalogSkill, ProfessionMatch, searchProfessions, SKILLS_SHOWN } from '@/services/profession-search';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Dimensions, FlatList, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Dimensions, FlatList, Platform, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { TextInput } from '@/components/scaled-text';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { fitBottom, padBottom, useBottomInset } from '@/hooks/use-bottom-inset';
@@ -57,6 +57,22 @@ export default function VerifyProblemScreen() {
   // inside a full-screen popup that cut the last result off at the bottom.
   // As the checkout and cancel sheets do.
   const navInset = useSafeAreaInsets().bottom;
+  // The profession list shows whole rows only: every row as tall as the
+  // tallest (text size included), and as many as fit above the keyboard. Cut
+  // to whatever height was left, the last row lost its second line.
+  const keyboardHeight = useKeyboardState((k) => (k.isVisible ? k.height : 0));
+  const { height: windowHeight } = useWindowDimensions();
+  const [rowHeight, setRowHeight] = useState(0);
+  const [sheetTopHeight, setSheetTopHeight] = useState(0);
+  // Under the keyboard the bar is covered: just a small gap there.
+  const sheetBottomPad = keyboardHeight > 0 ? 12 : Math.max(navInset, Platform.OS === 'ios' ? 40 : 24) + 12;
+  const PROFESSION_ROWS = 4;
+  const professionRows = rowHeight && sheetTopHeight
+    ? Math.max(1, Math.min(PROFESSION_ROWS, Math.floor(
+      // The sheet's 85% of the space above the keyboard, less its top
+      // padding, title and search, its bottom, and a little to spare.
+      ((windowHeight - keyboardHeight) * 0.85 - 24 - sheetTopHeight - sheetBottomPad - 8) / rowHeight)))
+    : 0;
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
   const styles = React.useMemo(() => makeStyles(themeColors), [colorScheme]);
@@ -440,7 +456,8 @@ export default function VerifyProblemScreen() {
       <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={showProfessionModal} animationType="slide" transparent onClose={() => setShowProfessionModal(false)}>
         <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding" automaticOffset>
           <View onStartShouldSetResponder={() => true}
-            style={[styles.modalContent, { paddingBottom: Math.max(navInset, Platform.OS === 'ios' ? 40 : 24) + 12 }]}>
+            style={[styles.modalContent, { paddingBottom: sheetBottomPad }]}>
+            <View onLayout={(e) => setSheetTopHeight(Math.ceil(e.nativeEvent.layout.height))}>
             <View style={styles.modalHeader}>
               <ThemedText style={styles.modalTitle}>Select Profession</ThemedText>
               <TouchableOpacity onPress={() => setShowProfessionModal(false)}>
@@ -458,12 +475,17 @@ export default function VerifyProblemScreen() {
                 onChangeText={setSearchQuery}
               />
             </View>
+            </View>
 
             <FlatList keyboardShouldPersistTaps="handled"
               data={professionMatches}
               keyExtractor={item => item.profession}
               renderItem={({ item }) => (
-                <TouchableOpacity style={styles.listItem} onPress={() => chooseProfession(item)}>
+                <TouchableOpacity
+                  style={[styles.listItem, rowHeight ? { minHeight: rowHeight } : null]}
+                  onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); if (h > rowHeight) setRowHeight(h); }}
+                  onPress={() => chooseProfession(item)}
+                >
                   <View style={{ flex: 1, gap: 2 }}>
                     <ThemedText style={styles.listItemText}>{item.profession}</ThemedText>
                     {item.skills.length > 0 && (
@@ -485,9 +507,10 @@ export default function VerifyProblemScreen() {
                   </ThemedText>
                 </View>
               }
-              // Shrinks when the keyboard leaves less room: the title and the
-              // search box stay in view, the list scrolls.
-              style={{ maxHeight: 300, flexShrink: 1 }}
+              // Whole rows: as many as fit (professionRows), never a row cut in half.
+              // ("Nothing found" isn't a row: it sizes itself.)
+              style={{ maxHeight: professionMatches.length && professionRows ? professionRows * rowHeight : 300 }}
+              showsVerticalScrollIndicator
             />
             <SheetBottomFill color={themeColors.modalBackground} />
           </View>
