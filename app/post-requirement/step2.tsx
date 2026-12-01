@@ -28,6 +28,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Dimensions, FlatList, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { TextInput } from '@/components/scaled-text';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { fitBottom, padBottom, useBottomInset } from '@/hooks/use-bottom-inset';
 import AnimatedLogoMark from '@/components/animated-logo-mark';
@@ -52,6 +53,10 @@ const SKILL_DATABASE: Record<string, string[]> = {
 
 export default function VerifyProblemScreen() {
   const bottomInset = useBottomInset();
+  // The bar's height always — not 0 while the keyboard is up (useBottomInset):
+  // inside a full-screen popup that cut the last result off at the bottom.
+  // As the checkout and cancel sheets do.
+  const navInset = useSafeAreaInsets().bottom;
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
   const styles = React.useMemo(() => makeStyles(themeColors), [colorScheme]);
@@ -434,7 +439,8 @@ export default function VerifyProblemScreen() {
       {/* Profession Selection Modal */}
       <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={showProfessionModal} animationType="slide" transparent onClose={() => setShowProfessionModal(false)}>
         <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding" automaticOffset>
-          <View onStartShouldSetResponder={() => true} style={padBottom(styles.modalContent, bottomInset)}>
+          <View onStartShouldSetResponder={() => true}
+            style={[styles.modalContent, { paddingBottom: Math.max(navInset, Platform.OS === 'ios' ? 40 : 24) + 12 }]}>
             <View style={styles.modalHeader}>
               <ThemedText style={styles.modalTitle}>Select Profession</ThemedText>
               <TouchableOpacity onPress={() => setShowProfessionModal(false)}>
@@ -479,7 +485,9 @@ export default function VerifyProblemScreen() {
                   </ThemedText>
                 </View>
               }
-              style={{ maxHeight: 300 }}
+              // Shrinks when the keyboard leaves less room: the title and the
+              // search box stay in view, the list scrolls.
+              style={{ maxHeight: 300, flexShrink: 1 }}
             />
             <SheetBottomFill color={themeColors.modalBackground} />
           </View>
