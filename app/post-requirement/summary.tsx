@@ -38,6 +38,16 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeInUp, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+// How each way is booked, said to the customer choosing between them.
+const BOOKED_WAY: Record<string, string> = {
+  QUOTE: 'Quoted after the provider sees the job',
+  HOUR: 'Booked by the hour',
+  VISIT: 'A set price per visit',
+  DAY: 'Booked by the day',
+  NIGHT: 'Booked by the night',
+  TRIP: 'A fare per trip',
+};
+
 export default function JobSummaryScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
@@ -102,12 +112,25 @@ export default function JobSummaryScreen() {
     });
   };
 
+  // Booked differently (a live-in nanny or one by the hour; lessons or board &
+  // train): the customer picks one — one post is one job, never several.
+  const keepOnly = (g: SkillGroup) => {
+    const kept = g.skills.map((sk) => sk.id);
+    const ids = data.skill_ids.filter((id) => kept.includes(id));
+    updateData({
+      skill_ids: ids, skill_id: ids[0] ?? null,
+      skills: data.skills.filter((name) => g.skills.some((sk) => sk.name === name)),
+    });
+  };
+
   // Those already posted: if one fails, trying again sends only the rest.
   const [sentKeys, setSentKeys] = useState<string[]>([]);
   const uploadedRef = useRef<string[] | null>(null);
   const bookable = groups.filter((g) => !groupNotBookable(g, hosting));
   const toPost = bookable.filter((g) => !sentKeys.includes(g.key));
   const several = groups.length > 1;
+  // Two or more that could each be posted: which way, before anything else.
+  const mustChoose = ordinary && bookable.length > 1 && sentKeys.length === 0;
   const nothingToPost = ordinary && skillsState === 'ready' && groups.length > 0 && bookable.length === 0;
   // An online job needs no location; anything else does.
   const remote = ordinary && bookable.length > 0 && bookable.every((g) => choiceOf(g).where === 'ONLINE');
@@ -408,13 +431,25 @@ export default function JobSummaryScreen() {
         {/* --- Where, how long, in care — the last decision before posting --- */}
         <Animated.View entering={FadeInUp.delay(900)} style={styles.rangeSection}>
           <ThemedText style={styles.sectionTitle}>
-            {several ? `We’ll post this as ${bookable.length} job${bookable.length === 1 ? '' : 's'}` : 'How should this be done?'}
+            {mustChoose ? 'How do you want to book this?' : 'How should this be done?'}
           </ThemedText>
-          {several && (
+          {mustChoose && (
             <ThemedText style={styles.severalHint}>
-              These are booked or priced differently, so each is its own job. The description, photos and address go on all of them, and each can have a different provider.
+              These are booked in different ways, so they can’t be one job. Choose the one you need — you can post the other afterwards.
             </ThemedText>
           )}
+          {mustChoose && bookable.map((g) => (
+            <TouchableOpacity key={g.key} style={styles.groupCard} onPress={() => keepOnly(g)}
+              accessibilityRole="button" accessibilityLabel={`Book ${groupName(g)}, ${BOOKED_WAY[g.pricing ?? ''] ?? ''}`}>
+              <View style={styles.groupHead}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText style={styles.groupTitle}>{groupName(g)}</ThemedText>
+                  {!!BOOKED_WAY[g.pricing ?? ''] && <ThemedText style={styles.severalHint}>{BOOKED_WAY[g.pricing ?? '']}</ThemedText>}
+                </View>
+                <ThemedText style={styles.noticeAction}>Book this way ›</ThemedText>
+              </View>
+            </TouchableOpacity>
+          ))}
           {ordinary && skillsState === 'loading' && (
             <ActivityIndicator style={{ paddingVertical: 16 }} color={themeColors.textSecondary} />
           )}
@@ -426,7 +461,7 @@ export default function JobSummaryScreen() {
               </TouchableOpacity>
             </View>
           )}
-          {groups.map((g, i) => {
+          {!mustChoose && groups.map((g, i) => {
             const blocked = groupNotBookable(g, hosting);
             const sent = sentKeys.includes(g.key);
             const note = groupPriceNote(g);
@@ -461,7 +496,8 @@ export default function JobSummaryScreen() {
                     {!!note && <ThemedText style={styles.severalHint}>{note}</ThemedText>}
                     {/* Charged at the highest of its skills' prices: what that comes to near here
                         (not for online work, done from anywhere). */}
-                    {choice.where !== 'ONLINE' && (
+                    {/* Not with per-visit skills on top: the guide counts only the hourly rates. */}
+                    {choice.where !== 'ONLINE' && !(g.pricing === 'HOUR' && g.skills.some((sk) => sk.pricing === 'VISIT')) && (
                       <SeveralSkillsPriceNote skillIds={g.skills.map((sk) => sk.id)} unit={g.pricing}
                         lat={data.lat ?? null} lng={data.lng ?? null} />
                     )}
@@ -496,16 +532,16 @@ export default function JobSummaryScreen() {
       {/* Footer Button */}
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 40 : 24) + 12 }]}>
         <TouchableOpacity
-          style={[styles.postButton, { backgroundColor: themeColors.brand, opacity: (isPosting || posted || !hasLocation || nothingToPost) ? 0.5 : 1 }]}
+          style={[styles.postButton, { backgroundColor: themeColors.brand, opacity: (isPosting || posted || !hasLocation || nothingToPost || mustChoose) ? 0.5 : 1 }]}
           onPress={handleProceedToPayment}
-          disabled={isPosting || posted || !hasLocation || nothingToPost}
+          disabled={isPosting || posted || !hasLocation || nothingToPost || mustChoose}
         >
           {isPosting
             ? <ActivityIndicator size="small" color="#111827" style={{ marginRight: 8 }} />
             : <CreditCard size={20} color="#111827" style={{ marginRight: 8 }} />
           }
           <ThemedText style={styles.postButtonText}>
-            {isPosting ? 'Posting...' : posted ? 'Posted ✓' : toPost.length === 0 && sentKeys.length > 0 ? 'Done' : toPost.length > 1 ? `Post ${toPost.length} Jobs` : 'Post Requirement'}
+            {isPosting ? 'Posting...' : posted ? 'Posted ✓' : mustChoose ? 'Choose how to book first' : toPost.length === 0 && sentKeys.length > 0 ? 'Done' : 'Post Requirement'}
           </ThemedText>
         </TouchableOpacity>
       </View>

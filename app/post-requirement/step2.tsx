@@ -414,7 +414,7 @@ export default function VerifyProblemScreen() {
             </ThemedText>
           ) : someDatesNext ? (
             <ThemedText style={[styles.scheduleSubtitle, { marginTop: 8 }]}>
-              These will be posted as separate jobs. For the ones booked by time, you’ll choose when on the next screen.
+              These are booked in different ways, so they can’t be one job — you’ll choose the one you need on the next screen.
             </ThemedText>
           ) : data.jobType === 'Normal' && (
             <ThemedText style={[styles.scheduleSubtitle, { marginTop: 8 }]}>
