@@ -37,6 +37,9 @@ const ANIM_TICK_MS = 50;
 const GPS_ANIM_WINDOW_MS = 4000;
 // A little inside the provider's own "arrived" distance: GPS drifts.
 const ARRIVED_KM = 0.12;
+// Arrived, then this far away again (a GPS jump that "arrived" them early, or
+// they drove past): still on the way — sharing and directions come back.
+const LEFT_KM = 0.3;
 // Shared from this long before they're due (the drop-off or visit, or the
 // pick-up) — the server's rule too (skofy-backend app/domain/host_trip.py
 // PUSH_WITHIN). Looking at the way the day before shares nothing.
@@ -104,6 +107,9 @@ export default function NavigateToHostScreen() {
   const care = useCareJob(jobId, arrived);
   // The trip is over (checked in, collected, cancelled): sharing stops.
   const [over, setOver] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
+  // Collecting what's in care (hand-back), not dropping it off (check-in).
+  const collecting = care.job?.status === 'IN_PROGRESS';
   // From the job (reloaded every 10 s): undefined until it's in, null if no time is known.
   const [shareFrom, setShareFrom] = useState<Date | null | undefined>(undefined);
   const [now, setNow] = useState(() => Date.now());
@@ -227,13 +233,23 @@ export default function NavigateToHostScreen() {
 
   useEffect(() => {
     if (!gpsLoc || !destination) return;
+    // Done: no more directions (each one is a paid Google request).
+    if (over) { followerRef.current!.stop(); setRouteCoords([]); return; }
     if (sharingOn) shareHostPosition(gpsLoc.latitude, gpsLoc.longitude, headingRef.current);
-    if (haversineKm(gpsLoc, destination) < ARRIVED_KM) {
+    const km = haversineKm(gpsLoc, destination);
+    if (arrived) {
+      if (km < LEFT_KM) return;
+      setArrived(false);   // left again: back on the way (below)
+    } else if (km < ARRIVED_KM) {
       // Here: one last "0 min left", so the provider sees "arrived" rather than
       // "stopped sharing" — then sharing ends (the socket closes after this).
       if (sharingOn) {
         shareHostTrip(jobId, { eta_min: 0, distance_mi: 0, dest_lat: destination.latitude, dest_lng: destination.longitude });
       }
+      // A route answer still on its way must not redraw the line or send
+      // the provider "N min away" after "arrived".
+      followerRef.current!.stop();
+      setRouteCoords([]);
       setArrived(true);
       return;
     }
@@ -244,7 +260,7 @@ export default function NavigateToHostScreen() {
       if (sharingOn) shareTrip(left);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gpsLoc, destination]);
+  }, [gpsLoc, destination, arrived, over]);
 
   // Standing still (a red light): the figures again every few seconds, so
   // the provider's view doesn't think they've stopped sharing.
@@ -276,7 +292,10 @@ export default function NavigateToHostScreen() {
       try {
         const job: any = await SkoFyApi.jobs.get(jobId);
         if (!live) return;
-        if (job?.status === 'CANCELLED' || (job?.host_lat == null && !job?.host_address)) setOver(true);
+        if (job?.status === 'CANCELLED' || (job?.host_lat == null && !job?.host_address)) {
+          setOver(true);
+          setCancelled(job?.status === 'CANCELLED');
+        }
         setShareFrom(shareFromOf(job));
         setNow(Date.now());
       } catch {
@@ -319,9 +338,11 @@ export default function NavigateToHostScreen() {
     ? shareFrom.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
     : '';
   const status = over
-    ? 'This trip is done — no directions needed now.'
+    ? cancelled ? 'This booking was cancelled — no need to go.' : 'This trip is done — no directions needed now.'
     : arrived
-      ? `You're here. Show ${who} your code to check in.`
+      ? care.code
+        ? `You're here. Read ${who} your code to ${collecting ? 'collect' : 'check in'}.`
+        : `You're here. ${who} starts the ${collecting ? 'hand-back' : 'check-in'} — your code shows below.`
       : noPermission
         ? 'Allow location to see the way and let them know you’re coming.'
         : !myLoc
@@ -402,12 +423,18 @@ export default function NavigateToHostScreen() {
         <View style={liftBottom(styles.panel, bottomInset)}>
           <View style={styles.etaRow}>
             <View>
-              <ThemedText style={styles.arrivingLabel}>{arrived ? 'You’ve arrived' : 'Arriving in'}</ThemedText>
-              <ThemedText style={styles.etaText}>{arrived ? '—' : myLoc ? etaText : '—'}</ThemedText>
+              <ThemedText style={styles.arrivingLabel}>{over || arrived ? 'Your trip' : 'Arriving in'}</ThemedText>
+              <ThemedText style={[styles.etaText, arrived && !over && styles.etaTextArrived]}>
+                {over ? (cancelled ? 'Cancelled' : 'Done') : arrived ? 'Arrived' : myLoc ? etaText : '—'}
+              </ThemedText>
             </View>
-            <View style={styles.distanceBadge}>
-              <ThemedText style={styles.distanceText}>{myLoc && !arrived ? distanceText : '—'}</ThemedText>
-            </View>
+            {!over && (
+              <View style={[styles.distanceBadge, arrived && styles.distanceBadgeArrived]}>
+                <ThemedText style={[styles.distanceText, arrived && styles.distanceTextArrived]}>
+                  {arrived ? 'You’re here' : myLoc ? distanceText : '—'}
+                </ThemedText>
+              </View>
+            )}
           </View>
 
           <View style={styles.sharingRow}>
@@ -438,7 +465,7 @@ export default function NavigateToHostScreen() {
             // The code to read out, right here — it used to send them back to look for it.
             <View style={styles.codeBox}>
               <ThemedText style={styles.codeLabel}>
-                {care.job?.status === 'IN_PROGRESS' ? `Your hand-back code — read it to ${who}` : `Your check-in code — read it to ${who}`}
+                {collecting ? `Your hand-back code — read it to ${who}` : `Your check-in code — read it to ${who}`}
               </ThemedText>
               {care.code ? (
                 <ThemedText style={styles.codeText} accessibilityLabel={`Code ${care.code.split('').join(' ')}`}>{care.code}</ThemedText>
@@ -446,7 +473,9 @@ export default function NavigateToHostScreen() {
                 // The code is made when they start check-in at their door (and
                 // appears here on its own, within seconds).
                 <ThemedText style={styles.codeWait}>
-                  {care.job ? `Your code appears here as soon as ${who} starts check-in.` : 'Getting your code…'}
+                  {care.job
+                    ? `Your code appears here as soon as ${who} starts the ${collecting ? 'hand-back' : 'check-in'}.`
+                    : 'Getting your code…'}
                 </ThemedText>
               )}
             </View>
@@ -496,6 +525,9 @@ function makeStyles(t: typeof Colors.light) {
     etaText: { fontSize: 24, lineHeight: 30, fontFamily: Fonts.poppinsBold, color: t.textPrimary, marginTop: 2 },
     distanceBadge: { backgroundColor: t.inputFilled, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14 },
     distanceText: { fontSize: 15, lineHeight: 19, fontFamily: Fonts.poppinsBold, color: t.textPrimary },
+    etaTextArrived: { color: '#16A34A' },
+    distanceBadgeArrived: { backgroundColor: '#DCFCE7' },
+    distanceTextArrived: { color: '#16A34A' },
     sharingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 14 },
     sharingText: { flex: 1, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppins, color: t.textSecondary },
     divider: { height: 1, backgroundColor: t.inputFilled, marginBottom: 16 },

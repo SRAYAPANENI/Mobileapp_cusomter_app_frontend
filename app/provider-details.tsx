@@ -135,6 +135,11 @@ export default function ProviderDetailsScreen() {
   const [unavailable, setUnavailable] = useState(false);
   // Online work: no visit, so no visiting fee — neither shown nor charged.
   const [jobOnline, setJobOnline] = useState(false);
+  // On this job's applicants list: the visiting fee hiring them charges, and
+  // the business they'd come for. A business's fee and prices are its owner's
+  // — this profile is its member's, whose own rates aren't what's paid.
+  const [applied, setApplied] = useState<{ visitingFee: number | null; businessName: string | null } | null>(null);
+  const forBusiness = applied?.businessName ?? null;
   const hireFlow = useHireFlow(jobId, paysUpfront, jobOnline);
   const NOT_HIREABLE_STATUSES = ['COMPLETED', 'CANCELLED', 'DISPUTED', 'EXPIRED', 'ACCEPTED', 'INSPECTING', 'INVOICE_PENDING', 'IN_PROGRESS'];
 
@@ -177,7 +182,9 @@ export default function ProviderDetailsScreen() {
         ]);
         setProfile(profileData);
         setJobStatus((jobData as any)?.status ?? null);
-        setUnavailable(!!((jobData as any)?.applicants ?? []).find((a: any) => a.application_id === id)?.unavailable);
+        const applicant = ((jobData as any)?.applicants ?? []).find((a: any) => a.application_id === id);
+        setUnavailable(!!applicant?.unavailable);
+        setApplied(applicant ? { visitingFee: applicant.visiting_fee ?? null, businessName: applicant.business_name ?? null } : null);
         setJobUnit((jobData as any)?.shape?.pricing_unit ?? null);
         setPaysUpfront(((jobData as any)?.steps ?? []).includes('PAY_UPFRONT'));
         setJobOnline(((jobData as any)?.shape?.venue
@@ -318,10 +325,10 @@ export default function ProviderDetailsScreen() {
     // yet. The actual job cost is still only ever finalized by their
     // invoice after they inspect the job in person; this is just what
     // they'll charge to come out and look.
-    visitingFee: profile.visiting_fee ?? null,
-    hourlyRate: profile.hourly_rate ?? null,
+    visitingFee: applied?.visitingFee ?? (forBusiness ? null : profile.visiting_fee ?? null),
+    hourlyRate: forBusiness ? null : profile.hourly_rate ?? null,
     // Their prices by skill, as they set them — "$6 + $1.50/mile", "$30/night".
-    prices: (profile.prices ?? []) as { skill: string; text: string }[],
+    prices: (forBusiness ? [] : profile.prices ?? []) as { skill: string; text: string }[],
     isIdentityVerified: !!profile.is_identity_verified,
     // Below this HCI confidence, the score doesn't have enough signal behind
     // it to mean much yet — label the provider honestly as new rather than
@@ -465,6 +472,9 @@ export default function ProviderDetailsScreen() {
               </View>
 
               <ThemedText style={[styles.sectionTitle, { marginTop: 20 }]}>Pricing</ThemedText>
+              {!!forBusiness && (
+                <ThemedText style={styles.descriptionText}>{`${forBusiness} sets the prices for this job.`}</ThemedText>
+              )}
               <View style={styles.priceRow}>
                 {/* A job priced up front (a trip, nights, hours) has no visiting fee — nor does online work. */}
                 {(!jobUnit || jobUnit === 'QUOTE') && !jobOnline && (

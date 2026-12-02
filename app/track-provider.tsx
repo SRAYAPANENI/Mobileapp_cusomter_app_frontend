@@ -1804,7 +1804,11 @@ export default function TrackProviderScreen() {
                   done. A delivery still on its way can be marked received
                   early (handed over without the code) — offered quietly,
                   not as the next step. */}
-              {!isCompleted && jobStatus === 'IN_PROGRESS' && (
+              {/* Still in the provider's care (a pet, an item): the hand-back
+                  code ends it, not this — it used to show the moment they
+                  checked in, and ended a stay just begun (the server refuses it now). */}
+              {!isCompleted && jobStatus === 'IN_PROGRESS'
+                && !(jobKind !== 'PICKUP_DROPOFF' && steps.includes('HANDBACK_CODE') && !care.job?.delivered_at) && (
                 jobKind === 'PICKUP_DROPOFF' && !delivered ? (
                   <TouchableOpacity style={styles.quietLink} onPress={handleCompleteJob} accessibilityRole="button">
                     <ThemedText style={styles.quietLinkText}>Already have it? Mark as received</ThemedText>

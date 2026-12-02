@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { SkoFyApi } from '@/services/api';
+import { SkoFyApi, type CareRecord } from '@/services/api';
 import { openHostDirections } from '@/services/directions';
 import { kmToMiles } from '@/services/units';
 import { Image } from 'expo-image';
@@ -127,6 +127,50 @@ function JobMap({ job, styles, full = false }: { job: any; styles: ReturnType<ty
       />
       {dropoff && <Marker coordinate={dropoff} pinColor="#0EA5E9" />}
     </MapView>
+  );
+}
+
+/** The hand-over photos and the provider's updates (GET /jobs/{id}/care-updates), newest first. */
+function CareRecordSection({ jobId, styles, onOpen }: {
+  jobId: string;
+  styles: ReturnType<typeof makeStyles>;
+  onOpen: (photos: { uri: string; caption?: string }[], index?: number) => void;
+}) {
+  const [record, setRecord] = useState<CareRecord | null>(null);
+  useEffect(() => {
+    let live = true;
+    SkoFyApi.jobs.careRecord(jobId).then((r) => { if (live) setRecord(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [jobId]);
+  if (!record || (record.handover_photos.length === 0 && record.updates.length === 0)) return null;
+
+  const at = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const entries = [
+    ...record.updates.map((u) => ({ key: u.id, label: at(u.created_at), note: u.note, urls: u.photo_urls })),
+    ...(record.handover_photos.length > 0
+      ? [{ key: 'handover', label: `Handed over${record.handover_at ? ` · ${at(record.handover_at)}` : ''}`, note: null, urls: record.handover_photos.map((p) => p.url) }]
+      : []),
+  ];
+  return (
+    <View style={styles.mainCard}>
+      <ThemedText style={styles.sectionLabel}>Photos and updates</ThemedText>
+      {entries.map((e) => (
+        <View key={e.key} style={{ gap: 6 }}>
+          <ThemedText style={styles.proofWhen}>{e.label}</ThemedText>
+          {!!e.note && <ThemedText style={styles.metaText}>{e.note}</ThemedText>}
+          <View style={styles.photoGrid}>
+            {e.urls.map((url, i) => (
+              <TouchableOpacity key={url} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Open the photo full size"
+                onPress={() => onOpen(e.urls.map((u) => ({ uri: u, caption: e.note || e.label })), i)}>
+                <View style={styles.photoThumbWrapper}>
+                  <Image source={{ uri: url }} style={styles.photoThumb} contentFit="cover" />
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -454,6 +498,12 @@ export default function JobDetailsScreen() {
             </View>
           );
         })()}
+
+        {/* Left in the provider's care: the hand-over photos and every update —
+            kept here once it's over (the tracking screen shows them while live). */}
+        {(job.steps ?? []).includes('HANDOVER_PHOTOS') && !!job.handover_at && (
+          <CareRecordSection jobId={String(job.id ?? jobId)} styles={styles} onOpen={photoViewer.open} />
+        )}
 
         <CareSheetSummary custody={job.shape?.custody} sheet={job.care_sheet} />
 
