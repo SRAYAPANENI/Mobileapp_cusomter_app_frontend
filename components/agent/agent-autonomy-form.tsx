@@ -85,31 +85,32 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
   return { autonomy, draft, set, dirty, undo, save, error };
 }
 
-/** "Acting for you": shown once Hands-off is on for at least one kind of job,
- *  or limits were set before. */
+/** What it may do alone: limits, undo, quotes, someone at home. Shown under
+ *  "Let it book for me" whenever Hands-off is available. */
 export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft; handsOff: number; disabled?: boolean }) {
   const { autonomy, draft, set, error } = a;
   if (!autonomy?.available || !draft) return null;
   const monthly = amount(draft.monthly);
   const spent = Number(autonomy.spent_this_month || 0);
   const used = monthly ? Math.min(1, spent / monthly) : 0;
-  const limitsMissing = handsOff > 0 && (amount(draft.perJob) == null || monthly == null);
+  // The month is the hard ceiling: without it nothing is booked. A job's own
+  // limit can stand in for the usual one per job.
+  const limitsMissing = handsOff > 0 && monthly == null;
 
   return (
     <View style={s.wrap}>
-      <ThemedText style={s.section}>Acting for you</ThemedText>
       <View style={s.card}>
         <View style={s.head}>
           <Wallet size={18} color="#111827" />
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title}>Spending limits</ThemedText>
             <ThemedText style={s.muted}>
-              On Hands-off jobs it books and pays from your saved card, only up to these. Over them, it asks you.
+              It pays from your saved card, never past these. Each job can have its own limit too — it suggests one from what the job costs nearby. Over a limit, it asks you.
             </ThemedText>
           </View>
         </View>
         <View style={s.limits}>
-          <LimitField label="Per job" value={draft.perJob} onChange={(t) => set({ perJob: t })} disabled={disabled} />
+          <LimitField label="Usual per job" value={draft.perJob} onChange={(t) => set({ perJob: t })} disabled={disabled} />
           <LimitField label="A month" value={draft.monthly} onChange={(t) => set({ monthly: t })} disabled={disabled} />
         </View>
         {monthly != null && (
@@ -118,7 +119,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
             <ThemedText style={s.hint}>{money(spent)} of {money(monthly)} used this month</ThemedText>
           </View>
         )}
-        {limitsMissing && <ThemedText style={s.warn}>Set both limits — until then it only suggests.</ThemedText>}
+        {limitsMissing && <ThemedText style={s.warn}>Set a monthly limit — until then it only suggests.</ThemedText>}
         {!autonomy.has_card && (
           <View style={s.note}>
             <CreditCard size={15} color="#92400E" />

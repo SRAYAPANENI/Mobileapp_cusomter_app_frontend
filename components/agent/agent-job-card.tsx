@@ -33,6 +33,8 @@ export function AgentJobCard({ agent, index = 0, defaultPatience, onChanged, onE
   const now = useNow();
   const { autonomy } = useAutonomy();
   const [open, setOpen] = useState(false);
+  const jobLimit = agent.spend_limit != null ? Number(agent.spend_limit)
+    : autonomy?.per_job_limit != null ? Number(autonomy.per_job_limit) : null;
   const look = STATE_LOOK[agent.state];
   const stage = stageOf(agent.state);
   const showTrack = agent.state !== 'PAUSED' && agent.state !== 'OFF';
@@ -61,7 +63,7 @@ export function AgentJobCard({ agent, index = 0, defaultPatience, onChanged, onE
           <View style={s.handsOff}>
             <Zap size={13} color="#92400E" />
             <ThemedText style={s.handsOffText} numberOfLines={1}>
-              Hands-off · books it for you{autonomy?.per_job_limit ? ` up to ${money(autonomy.per_job_limit)}` : ''}
+              Hands-off · books it for you
             </ThemedText>
           </View>
         )}
@@ -109,6 +111,17 @@ export function AgentJobCard({ agent, index = 0, defaultPatience, onChanged, onE
           </View>
         )}
       </TouchableOpacity>
+
+      {agent.hands_off && (
+        <TouchableOpacity style={s.limitRow} onPress={() => setOpen(true)} accessibilityRole="button"
+          accessibilityLabel="Change what it may spend on this job">
+          <ThemedText style={s.limitText} numberOfLines={1}>
+            {jobLimit != null ? <>Books up to <ThemedText style={s.limitAmount}>{money(jobLimit)}</ThemedText> on this job</>
+              : 'Set a limit so it can book this job'}
+          </ThemedText>
+          <ThemedText style={s.limitChange}>Change</ThemedText>
+        </TouchableOpacity>
+      )}
 
       <View style={s.actions}>
         <TouchableOpacity style={[s.primary, agent.state === 'PICKED' && s.primaryHot]} onPress={openApplicants}
@@ -163,6 +176,13 @@ const s = StyleSheet.create({
   reason: { flexDirection: 'row', gap: 8, backgroundColor: '#F9FAFB', borderRadius: 14, padding: 12, marginTop: 12 },
   reasonText: { flex: 1, fontSize: 12.5, lineHeight: 18, fontFamily: Fonts.poppins, color: '#374151' },
   actions: { flexDirection: 'row', gap: 10 },
+  limitRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingHorizontal: 12, paddingVertical: 9,
+    borderRadius: 12, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A',
+  },
+  limitText: { flex: 1, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsMedium, color: '#92400E' },
+  limitAmount: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsBold, color: '#92400E' },
+  limitChange: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#2563EB' },
   primary: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 42,
     borderRadius: 14, backgroundColor: '#F3F4F6',

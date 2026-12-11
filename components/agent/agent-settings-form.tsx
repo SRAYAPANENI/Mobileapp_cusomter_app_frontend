@@ -85,7 +85,11 @@ export function useAgentDraft({ settings, openJobs, onSaved, onMessage }: DraftP
 
 // How the agent chooses, for every job (each job can also have its own
 // patience, or be paused, from its card).
-export function AgentSettingsForm({ d, handsOffAvailable = false }: { d: AgentDraft; handsOffAvailable?: boolean }) {
+export function AgentSettingsForm({ d, handsOffAvailable = false, bookSlot }: {
+  d: AgentDraft; handsOffAvailable?: boolean;
+  /** "Let it book for me" and its limits, right under the main switch. */
+  bookSlot?: React.ReactNode;
+}) {
   const { draft, set, saving, refusal, settings } = d;
   const professions = settings.professions ?? [];
 
@@ -119,6 +123,8 @@ export function AgentSettingsForm({ d, handsOffAvailable = false }: { d: AgentDr
             trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Suggest whom to hire" />
         </View>
       </View>
+
+      {bookSlot}
 
       <ThemedText style={s.section}>How patient should it be?</ThemedText>
       <View style={s.card}>

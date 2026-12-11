@@ -2,6 +2,7 @@ import { useAppAlert } from '@/components/app-alert';
 import { AgentJobCard } from '@/components/agent/agent-job-card';
 import { AgentOrb, OrbMood } from '@/components/agent/agent-orb';
 import { AgentAutonomyForm, useAutonomyDraft } from '@/components/agent/agent-autonomy-form';
+import { AgentHandsOffCard } from '@/components/agent/agent-hands-off-card';
 import { AgentSaveBar, AgentSettingsForm, useAgentDraft } from '@/components/agent/agent-settings-form';
 import { money, useAutonomy } from '@/components/agent/use-autonomy';
 import { ThemedText } from '@/components/themed-text';
@@ -152,10 +153,10 @@ export default function AgentScreen() {
             )}
             <View style={s.trust}>
               <Trust icon={<Timer size={14} color="#FFCE48" />} text="Weighs each applicant" />
-              {handsOff > 0 && autonomy?.per_job_limit && autonomy?.monthly_limit ? (
+              {handsOff > 0 && autonomy?.monthly_limit ? (
                 <>
                   <Trust icon={<Hand size={14} color="#FFCE48" />}
-                    text={`Books Hands-off jobs up to ${money(autonomy.per_job_limit)} each`} />
+                    text={autonomy.per_job_limit ? `Books jobs up to ${money(autonomy.per_job_limit)} each` : 'Books jobs within your limits'} />
                   <Trust icon={<ShieldCheck size={14} color="#FFCE48" />}
                     text={`${money(autonomy.spent_this_month)} of ${money(autonomy.monthly_limit)} used this month`} />
                 </>
@@ -197,12 +198,14 @@ export default function AgentScreen() {
             )
           ) : (
             <>
-              <AgentSettingsForm d={draft} handsOffAvailable={handsOffAvailable} />
-              {handsOffAvailable && (handsOff > 0 || Object.values(draft.draft.by_profession).includes('HIRE')
-                || autonomy?.per_job_limit || autonomy?.contact_phone) ? (
-                <AgentAutonomyForm a={autonomyDraft} disabled={draft.saving}
-                  handsOff={Object.values(draft.draft.by_profession).filter((m) => m === 'HIRE').length} />
-              ) : null}
+              <AgentSettingsForm d={draft} handsOffAvailable={handsOffAvailable}
+                bookSlot={handsOffAvailable && draft.draft.enabled ? (
+                  <>
+                    <AgentHandsOffCard d={draft} />
+                    <AgentAutonomyForm a={autonomyDraft} disabled={draft.saving}
+                      handsOff={Object.values(draft.draft.by_profession).filter((m) => m === 'HIRE').length} />
+                  </>
+                ) : null} />
               {Platform.OS === 'android' && (
                 <View style={s.liveRow}>
                   <BellRing size={18} color="#6B7280" />

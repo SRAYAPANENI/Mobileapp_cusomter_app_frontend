@@ -796,6 +796,21 @@ export interface JobAgent {
   hands_off?: boolean;
   /** This job's code texted to their trusted person; null: their usual. */
   code_to_contact?: boolean | null;
+  /** The most it may spend on this job alone; null: their default per job. */
+  spend_limit?: string | null;
+}
+
+/** A job's own spending limit, and what to suggest for it. */
+export interface AgentJobLimit {
+  limit: string | null;
+  default: string | null;
+  monthly_limit: string | null;
+  suggested: string | null;
+  /** NEARBY: from what jobs like it cost nearby. DEFAULT: their default per job. */
+  source: 'NEARBY' | 'DEFAULT' | 'NONE';
+  usual_low: string | null;
+  usual_high: string | null;
+  samples: number;
 }
 
 /** Several skills charged by time, nearby (price_guide several_skills_guide). */
@@ -1143,9 +1158,15 @@ export const SkoFyApi = {
 
     /** Pause it on one job, give one job its own patience (null: theirs), and
      *  whether its code goes to their trusted person (null: their usual).
-     *  Send all three: each is set as given. */
-    setJob: async (jobId: string, controls: { paused: boolean; patience: AgentPatience | null; code_to_contact: boolean | null }): Promise<JobAgent> =>
+     *  Send all three: each is set as given. spend_limit only when changing
+     *  it (null: back to their default); left out, it's kept. */
+    setJob: async (jobId: string, controls: {
+      paused: boolean; patience: AgentPatience | null; code_to_contact: boolean | null; spend_limit?: number | null;
+    }): Promise<JobAgent> =>
       request(`/jobs/${jobId}/agent`, { method: 'PUT', body: JSON.stringify(controls) }),
+
+    /** This job's own limit, with a suggestion from what it costs nearby. */
+    jobLimit: async (jobId: string): Promise<AgentJobLimit> => request(`/jobs/${jobId}/agent/limit`),
 
     getAutonomy: async (): Promise<AgentAutonomy> => request('/customers/me/agent/autonomy'),
 

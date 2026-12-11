@@ -6,6 +6,7 @@ import { Pause, Play } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { PATIENCE_LABEL } from './agent-format';
+import { AgentJobLimit } from './agent-job-limit';
 import { useAutonomy } from './use-autonomy';
 
 interface Props {
@@ -44,6 +45,7 @@ export function AgentJobControls({ agent, defaultPatience, onChanged, onError }:
 
   return (
     <View style={s.wrap}>
+      {agent.hands_off && <AgentJobLimit agent={agent} onChanged={onChanged} onError={onError} />}
       <View style={s.row}>
         <ThemedText style={s.label}>Patience on this job</ThemedText>
       </View>
