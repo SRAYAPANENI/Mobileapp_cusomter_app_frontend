@@ -23,6 +23,7 @@ import { usePhotoViewer } from '@/components/photo-viewer';
 import { callTapAllowed } from '@/services/callManager';
 import { contactOpenNow, serverContactOf, type ServerContact } from '@/services/job-contact';
 import { router, useLocalSearchParams } from 'expo-router';
+import { AgentHirePanel } from '@/components/agent/agent-hire-panel';
 import { useIsFocused } from '@react-navigation/native';
 import { useOpenScreen } from '@/services/openScreens';
 import {
@@ -1667,6 +1668,17 @@ export default function TrackProviderScreen() {
           bounces={false}
           keyboardShouldPersistTaps="handled"
         >
+          {/* The customer's agent hired them: undo while it's free (§13). */}
+          {!!jobId && (
+            <AgentHirePanel jobId={jobId} status={jobStatus}
+              onChanged={() => {
+                // Undone: not "your provider cancelled" — straight back to the applicants.
+                hasShownCancellationRef.current = true;
+                router.replace({ pathname: '/applicants', params: { jobId } } as any);
+              }}
+              onMessage={(kind, title, message) => appAlert.show(kind, title, message, undefined, 4000)} />
+          )}
+
           {/* Headline: where things are, and how long until they're here. */}
           <View style={styles.stageRow}>
             <View style={{ flex: 1 }}>

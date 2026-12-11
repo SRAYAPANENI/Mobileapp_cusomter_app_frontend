@@ -1,4 +1,5 @@
 import { useAppAlert } from '@/components/app-alert';
+import { AgentHirePanel } from '@/components/agent/agent-hire-panel';
 import { OfflineScreen, useOfflinePage } from '@/components/offline-gate';
 import { CareSheetSummary } from '@/components/care-sheet-summary';
 import { ThemedText } from '@/components/themed-text';
@@ -374,6 +375,8 @@ export default function JobDetailsScreen() {
       </View>
 
       <ScrollView refreshControl={refreshControl} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <AgentHirePanel jobId={job.id} status={job.status} onChanged={loadJob}
+          onMessage={(kind, title, message) => alert.show(kind, title, message, undefined, 4000)} />
         <View style={styles.mainCard}>
           <View style={styles.titleRow}>
             <ThemedText style={styles.title}>{job.title}</ThemedText>

@@ -4,8 +4,9 @@ import { AgentPatience, JobAgent, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
 import { Pause, Play } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { PATIENCE_LABEL } from './agent-format';
+import { useAutonomy } from './use-autonomy';
 
 interface Props {
   agent: JobAgent;
@@ -22,13 +23,18 @@ const CHOICES: (AgentPatience | null)[] = [null, 'FAST', 'BALANCED', 'BEST'];
 // rules, and a decision already being made by the old ones isn't written.
 export function AgentJobControls({ agent, defaultPatience, onChanged, onError }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
+  const { autonomy } = useAutonomy();
+  // Someone at home who agreed to get texts: this job's code can go to them.
+  const contact = autonomy?.available && autonomy.contact_agreed ? (autonomy.contact_name || 'your contact') : null;
+  const textsCode = agent.code_to_contact ?? !!autonomy?.text_codes;
 
-  const save = async (key: string, paused: boolean, patience: AgentPatience | null) => {
+  const save = async (key: string, paused: boolean, patience: AgentPatience | null,
+                      codeToContact: boolean | null = agent.code_to_contact ?? null) => {
     if (busy) return;
     setBusy(key);
     Haptics.selectionAsync().catch(() => {});
     try {
-      onChanged(await SkoFyApi.agent.setJob(agent.job_id, { paused, patience }));
+      onChanged(await SkoFyApi.agent.setJob(agent.job_id, { paused, patience, code_to_contact: codeToContact }));
     } catch (err: any) {
       onError(err?.message ?? 'Please try again.');
     } finally {
@@ -61,6 +67,17 @@ export function AgentJobControls({ agent, defaultPatience, onChanged, onError }:
       {!agent.own_patience && (
         <ThemedText style={s.hint}>Using your setting: {PATIENCE_LABEL[defaultPatience]}.</ThemedText>
       )}
+      {contact && (
+        <View style={s.codeRow}>
+          <ThemedText style={s.label} numberOfLines={2}>Text the code to {contact.split(' ')[0]}</ThemedText>
+          {busy === 'CODE' ? <ActivityIndicator size="small" color="#111827" /> : (
+            <Switch value={textsCode} disabled={!!busy}
+              onValueChange={(v) => save('CODE', agent.paused, agent.own_patience, v)}
+              trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
+              accessibilityLabel={`Text this job's code to ${contact}`} />
+          )}
+        </View>
+      )}
       <TouchableOpacity style={[s.pause, agent.paused && s.resume]} disabled={!!busy}
         onPress={() => save('PAUSE', !agent.paused, agent.own_patience)} accessibilityRole="button"
         accessibilityLabel={agent.paused ? 'Resume the agent on this job' : 'Pause the agent on this job'}>
@@ -88,6 +105,7 @@ const s = StyleSheet.create({
   segTextOn: { fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   dim: { opacity: 0.5 },
   hint: { fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppins, color: '#9CA3AF' },
+  codeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 2 },
   pause: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40,
     borderRadius: 12, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: '#fff',

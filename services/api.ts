@@ -707,6 +707,44 @@ export interface PriceRange { low: number; typical: number; high: number; sample
 
 /** How long the agent waits for better applicants. */
 export type AgentPatience = 'FAST' | 'BALANCED' | 'BEST';
+export type AgentProfessionMode = 'OFF' | 'SUGGEST' | 'HIRE';
+
+/** What the agent may do alone (docs/AI_CUSTOMER_AGENT_DESIGN.md §13). Money
+ *  arrives as strings (exact decimals); the screen reads them with Number(). */
+export interface AgentAutonomy {
+  /** Off on the server: Hands-off isn't offered yet. */
+  available: boolean;
+  per_job_limit: string | null;
+  monthly_limit: string | null;
+  spent_this_month: string;
+  undo_minutes: number;
+  accept_quotes: boolean;
+  contact_name: string | null;
+  contact_phone: string | null;
+  contact_agreed: boolean;
+  text_codes: boolean;
+  has_card: boolean;
+}
+
+export interface AgentAutonomyUpdate {
+  per_job_limit: number | null;
+  monthly_limit: number | null;
+  undo_minutes: number;
+  accept_quotes: boolean;
+  contact_name: string | null;
+  contact_phone: string | null;
+  contact_agreed: boolean;
+  text_codes: boolean;
+}
+
+/** What the agent did alone on a job: its hire, and whether it can still be undone. */
+export interface AgentJobAction {
+  status: 'DONE' | 'UNDONE';
+  hired_at: string;
+  paid: string;
+  can_undo: boolean;
+  undo_until: string | null;
+}
 
 /** The customer's hiring agent. `min_rating` applies to providers with reviews only. */
 export interface AgentSettings {
@@ -714,8 +752,9 @@ export interface AgentSettings {
   wishes: string | null;
   min_rating: number | null;
   patience: AgentPatience;
-  /** Only professions set apart from the main switch; the rest follow it. */
-  by_profession: Record<string, 'OFF' | 'SUGGEST'>;
+  /** Only professions set apart from the main switch; the rest follow it.
+   *  HIRE ("Hands-off"): hires and pays alone within the limits (AgentAutonomy). */
+  by_profession: Record<string, AgentProfessionMode>;
   /** Read-only: professions worth offering a setting for (the customer's own first). */
   professions?: string[];
 }
@@ -753,6 +792,10 @@ export interface JobAgent {
   paused: boolean;
   pick_application_id: string | null;
   reason: string | null;
+  /** It hires alone on this job (Hands-off). */
+  hands_off?: boolean;
+  /** This job's code texted to their trusted person; null: their usual. */
+  code_to_contact?: boolean | null;
 }
 
 /** Several skills charged by time, nearby (price_guide several_skills_guide). */
@@ -1098,9 +1141,23 @@ export const SkoFyApi = {
 
     job: async (jobId: string): Promise<JobAgent> => request(`/jobs/${jobId}/agent`),
 
-    /** Pause it on one job, or give one job its own patience (null: theirs). */
-    setJob: async (jobId: string, controls: { paused: boolean; patience: AgentPatience | null }): Promise<JobAgent> =>
+    /** Pause it on one job, give one job its own patience (null: theirs), and
+     *  whether its code goes to their trusted person (null: their usual).
+     *  Send all three: each is set as given. */
+    setJob: async (jobId: string, controls: { paused: boolean; patience: AgentPatience | null; code_to_contact: boolean | null }): Promise<JobAgent> =>
       request(`/jobs/${jobId}/agent`, { method: 'PUT', body: JSON.stringify(controls) }),
+
+    getAutonomy: async (): Promise<AgentAutonomy> => request('/customers/me/agent/autonomy'),
+
+    updateAutonomy: async (body: AgentAutonomyUpdate): Promise<AgentAutonomy> =>
+      request('/customers/me/agent/autonomy', { method: 'PUT', body: JSON.stringify(body) }),
+
+    /** What it did alone on this job (null: nothing). */
+    jobAction: async (jobId: string): Promise<AgentJobAction | null> => request(`/jobs/${jobId}/agent/action`),
+
+    /** Take back its hire: free inside the undo window, before the provider sets off. */
+    undoHire: async (jobId: string): Promise<{ reopened: number }> =>
+      request(`/jobs/${jobId}/agent/undo`, { method: 'POST' }),
   },
 
   customers: {

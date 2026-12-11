@@ -1,13 +1,14 @@
 import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
-import { AgentPatience, AgentSettings, SkoFyApi } from '@/services/api';
+import { AgentPatience, AgentProfessionMode, AgentSettings, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
 import { Check, RefreshCw } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { PATIENCE_DETAIL, PATIENCE_LABEL } from './agent-format';
+import type { AutonomyDraft } from './agent-autonomy-form';
 
 const MAX_WISHES = 500;
 const RATINGS: { value: number | null; label: string }[] = [
@@ -16,6 +17,9 @@ const RATINGS: { value: number | null; label: string }[] = [
   { value: 4.5, label: '4.5★ +' },
 ];
 const PATIENCES: AgentPatience[] = ['FAST', 'BALANCED', 'BEST'];
+const MODES: { value: AgentProfessionMode; label: string }[] = [
+  { value: 'OFF', label: 'Off' }, { value: 'SUGGEST', label: 'Suggest' }, { value: 'HIRE', label: 'Hands-off' },
+];
 
 interface DraftProps {
   settings: AgentSettings;
@@ -76,12 +80,12 @@ export function useAgentDraft({ settings, openJobs, onSaved, onMessage }: DraftP
     }
   };
 
-  return { settings, openJobs, draft, set, dirty, saving, refusal, undo, save, wishesChanged };
+  return { settings, openJobs, draft, set, dirty, saving, refusal, undo, save, wishesChanged, notify: onMessage };
 }
 
 // How the agent chooses, for every job (each job can also have its own
 // patience, or be paused, from its card).
-export function AgentSettingsForm({ d }: { d: AgentDraft }) {
+export function AgentSettingsForm({ d, handsOffAvailable = false }: { d: AgentDraft; handsOffAvailable?: boolean }) {
   const { draft, set, saving, refusal, settings } = d;
   const professions = settings.professions ?? [];
 
@@ -90,9 +94,12 @@ export function AgentSettingsForm({ d }: { d: AgentDraft }) {
     // "Best match" also asks for 4.5★ and up, unless a bar is already chosen.
     set(value === 'BEST' && draft.min_rating == null ? { patience: value, min_rating: 4.5 } : { patience: value });
   };
-  const toggleProfession = (name: string, on: boolean) => {
+  const toggleProfession = (name: string, on: boolean) => setMode(name, on ? 'SUGGEST' : 'OFF');
+  const setMode = (name: string, mode: AgentProfessionMode) => {
+    Haptics.selectionAsync().catch(() => {});
     const next = { ...draft.by_profession };
-    if (on) delete next[name]; else next[name] = 'OFF';
+    // Suggest is the default: not kept.
+    if (mode === 'SUGGEST') delete next[name]; else next[name] = mode;
     set({ by_profession: next });
   };
 
@@ -101,8 +108,12 @@ export function AgentSettingsForm({ d }: { d: AgentDraft }) {
       <View style={s.card}>
         <View style={s.switchRow}>
           <View style={{ flex: 1 }}>
-            <ThemedText style={s.cardTitle}>Suggest whom to hire</ThemedText>
-            <ThemedText style={s.muted}>It never hires or pays without your tap.</ThemedText>
+            <ThemedText style={s.cardTitle}>Your hiring agent</ThemedText>
+            <ThemedText style={s.muted}>
+              {handsOffAvailable
+                ? 'It suggests whom to hire — or, for kinds of job you set to Hands-off, books them within your limits.'
+                : 'It suggests whom to hire. It never hires or pays without your tap.'}
+            </ThemedText>
           </View>
           <Switch value={draft.enabled} onValueChange={(v) => set({ enabled: v })} disabled={saving}
             trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Suggest whom to hire" />
@@ -158,16 +169,42 @@ export function AgentSettingsForm({ d }: { d: AgentDraft }) {
         <>
           <ThemedText style={s.section}>Use it for</ThemedText>
           <View style={s.card}>
-            {professions.map((name, i) => (
-              <View key={name} style={[s.switchRow, i > 0 && s.divider]}>
-                <ThemedText style={s.profession} numberOfLines={1}>{name}</ThemedText>
-                <Switch value={draft.by_profession[name] !== 'OFF'} onValueChange={(v) => toggleProfession(name, v)}
-                  disabled={saving || !draft.enabled} trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
-                  accessibilityLabel={`Use the agent for ${name}`} />
-              </View>
-            ))}
+            {professions.map((name, i) => {
+              const mode: AgentProfessionMode = draft.by_profession[name] ?? 'SUGGEST';
+              if (!handsOffAvailable) {
+                return (
+                  <View key={name} style={[s.switchRow, i > 0 && s.divider]}>
+                    <ThemedText style={s.profession} numberOfLines={1}>{name}</ThemedText>
+                    <Switch value={mode !== 'OFF'} onValueChange={(v) => toggleProfession(name, v)}
+                      disabled={saving || !draft.enabled} trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
+                      accessibilityLabel={`Use the agent for ${name}`} />
+                  </View>
+                );
+              }
+              return (
+                <View key={name} style={[s.modeRow, i > 0 && s.divider]}>
+                  <ThemedText style={s.profession} numberOfLines={1}>{name}</ThemedText>
+                  <View style={s.segment} accessibilityRole="radiogroup" accessibilityLabel={`The agent for ${name}`}>
+                    {MODES.map((m) => {
+                      const on = mode === m.value;
+                      return (
+                        <TouchableOpacity key={m.value} style={[s.seg, on && s.segOn, on && m.value === 'HIRE' && s.segHire]}
+                          disabled={saving || !draft.enabled} onPress={() => !on && setMode(name, m.value)}
+                          accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${name}: ${m.label}`}>
+                          <ThemedText style={[s.segText, on && s.segTextOn]} numberOfLines={1}>{m.label}</ThemedText>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
           </View>
-          <ThemedText style={s.hint}>Turned off: you choose yourself for that kind of job.</ThemedText>
+          <ThemedText style={s.hint}>
+            {handsOffAvailable
+              ? 'Off: you choose yourself. Suggest: it picks, you tap Hire. Hands-off: it books and pays within your limits, with an undo window.'
+              : 'Turned off: you choose yourself for that kind of job.'}
+          </ThemedText>
         </>
       )}
 
@@ -176,24 +213,42 @@ export function AgentSettingsForm({ d }: { d: AgentDraft }) {
 }
 
 /** Pinned at the bottom of the screen while there are unsaved changes. */
-export function AgentSaveBar({ d }: { d: AgentDraft }) {
-  if (!d.dirty) return null;
-  const { draft, openJobs, saving } = d;
+export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
+  const [busy, setBusy] = useState(false);
+  if (!d.dirty && !a?.dirty) return null;
+  const { draft, openJobs } = d;
+  const saving = d.saving || busy;
+  const undoAll = () => { d.undo(); a?.undo(); };
+  const saveAll = async () => {
+    setBusy(true);
+    try {
+      if (a?.dirty) {
+        try { await a.save(); } catch { return; }      // the reason shows under its section
+        if (!d.dirty) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          d.notify('success', 'Saved', 'Your agent\u2019s limits are updated.');
+        }
+      }
+      if (d.dirty) await d.save();
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Animated.View entering={FadeInDown} exiting={FadeOutDown} style={s.saveBar}>
       <View style={s.saveInfo}>
         <RefreshCw size={16} color="#FFCE48" />
         <ThemedText style={s.saveText} numberOfLines={3}>
-          {draft.enabled && openJobs > 0
+          {d.dirty && draft.enabled && openJobs > 0
             ? `Saving re-checks ${openJobs} open job${openJobs === 1 ? '' : 's'}. A pick made before stays until it's confirmed or replaced.`
             : 'Your changes aren\u2019t saved yet.'}
         </ThemedText>
       </View>
       <View style={s.saveActions}>
-        <TouchableOpacity style={s.discard} onPress={d.undo} disabled={saving} accessibilityRole="button">
+        <TouchableOpacity style={s.discard} onPress={undoAll} disabled={saving} accessibilityRole="button">
           <ThemedText style={s.discardText}>Undo</ThemedText>
         </TouchableOpacity>
-        <TouchableOpacity style={s.save} onPress={d.save} disabled={saving} accessibilityRole="button">
+        <TouchableOpacity style={s.save} onPress={saveAll} disabled={saving} accessibilityRole="button">
           {saving ? <ActivityIndicator size="small" color="#111827" /> : (
             <>
               <Check size={16} color="#111827" />
@@ -235,6 +290,13 @@ const s = StyleSheet.create({
   chipOn: { borderColor: '#111827', backgroundColor: '#FEF3C7' },
   chipText: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   profession: { flex: 1, fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppins, color: '#111827' },
+  modeRow: { paddingVertical: 12, gap: 8 },
+  segment: { flexDirection: 'row', backgroundColor: '#F3F4F6', borderRadius: 12, padding: 3, gap: 3 },
+  seg: { flex: 1, minHeight: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  segOn: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segHire: { backgroundColor: '#FFCE48' },
+  segText: { fontSize: 12, lineHeight: 16, fontFamily: Fonts.poppinsMedium, color: '#6B7280' },
+  segTextOn: { fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   saveBar: {
     backgroundColor: '#111827', borderRadius: 18, padding: 14, gap: 12,
     shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 10,

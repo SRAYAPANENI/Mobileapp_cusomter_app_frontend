@@ -2,13 +2,14 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentPatience, JobAgent } from '@/services/api';
 import { router } from 'expo-router';
-import { ChevronDown, ChevronRight, ChevronUp, Quote } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ChevronUp, Quote, Zap } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { AgentJobControls } from './agent-job-controls';
 import { STAGES, STATE_LOOK, clockTime, progressOf, stageOf, timeLeft } from './agent-format';
 import { AgentOrb, OrbMood } from './agent-orb';
+import { money, useAutonomy } from './use-autonomy';
 import { useNow } from './use-now';
 
 interface Props {
@@ -30,6 +31,7 @@ export function moodOf(agent: Pick<JobAgent, 'state'>): OrbMood {
 // until it decides, why it picked whom it picked — and this job's own controls.
 export function AgentJobCard({ agent, index = 0, defaultPatience, onChanged, onError }: Props) {
   const now = useNow();
+  const { autonomy } = useAutonomy();
   const [open, setOpen] = useState(false);
   const look = STATE_LOOK[agent.state];
   const stage = stageOf(agent.state);
@@ -55,6 +57,15 @@ export function AgentJobCard({ agent, index = 0, defaultPatience, onChanged, onE
           </View>
         </View>
 
+        {agent.hands_off && (
+          <View style={s.handsOff}>
+            <Zap size={13} color="#92400E" />
+            <ThemedText style={s.handsOffText} numberOfLines={1}>
+              Hands-off · books it for you{autonomy?.per_job_limit ? ` up to ${money(autonomy.per_job_limit)}` : ''}
+            </ThemedText>
+          </View>
+        )}
+
         <ThemedText style={s.headline}>{agent.headline}</ThemedText>
 
         {showTrack && (
@@ -72,7 +83,7 @@ export function AgentJobCard({ agent, index = 0, defaultPatience, onChanged, onE
                     <View style={[s.half, i < stage && { backgroundColor: look.color }, i === STAGES.length - 1 && s.hidden]} />
                   </View>
                   <ThemedText style={[s.stepText, (done || here) && { color: '#111827' }]}>
-                    {i === 2 && agent.state === 'NEEDS_YOU' ? 'Your call' : name}
+                    {i === 2 && agent.state === 'NEEDS_YOU' ? 'Your call' : i === 2 && agent.hands_off ? 'Book' : name}
                   </ThemedText>
                 </View>
               );
@@ -129,6 +140,8 @@ const s = StyleSheet.create({
     shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  handsOff: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: '#FEF3C7', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },
+  handsOffText: { fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppinsSemiBold, color: '#92400E' },
   headText: { flex: 1, minWidth: 0 },
   title: { fontSize: 15, lineHeight: 21, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   sub: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#6B7280' },

@@ -12,7 +12,7 @@ import { RTCAudioSession } from '@livekit/react-native-webrtc';
 import { SkoFyApi, TokenStore, getFreshAccessToken } from './api';
 import { AppLock } from './appLock';
 import { stopAppConfigSocket } from './app-config-socket';
-import { applyAgentStatus, entryFromPush } from './agentBoard';
+import { applyAgentStatus, entryFromPush, removeAgentJob } from './agentBoard';
 import { openJobScreen } from './jobScreens';
 import { isScreenInFront, openScreen } from './openScreens';
 
@@ -634,6 +634,10 @@ const JOB_UPDATE_ROUTES: Record<string, JobUpdateRoute> = {
   // straight to the Terms screen, which always reads the current server
   // config live, never a stale cached version.
   terms_updated: '/terms',
+  // The customer's agent hired for them (undo there while it's free), or
+  // accepted / left them a quote (docs/AI_CUSTOMER_AGENT_DESIGN.md §13).
+  agent_hired: '/track-provider',
+  agent_quote: '/track-provider',
 };
 
 /** Where a job update opens — the same for a tapped push and a row in the
@@ -1624,6 +1628,10 @@ export function registerBackgroundHandler() {
     // isn't in this notification's visible text (see request_inspection_otp
     // on the backend) — it's meant to be ephemeral, not sitting in
     // notification history forever; track-provider fetches it live instead.
+    if (remoteMessage.data?.type === 'agent_hired' && remoteMessage.data?.job_id) {
+      // Hired: the job's live "agent is working" line goes (services/agentBoard.ts).
+      await removeAgentJob(remoteMessage.data.job_id as string).catch(() => {});
+    }
     const updateRoute = JOB_UPDATE_ROUTES[remoteMessage.data?.type as string];
     if (updateRoute) {
       await showJobUpdateNotification(
@@ -1835,6 +1843,10 @@ export function initCallManager() {
     // isn't in this notification's visible text — it's meant to be
     // ephemeral, not sitting in notification history forever; track-provider
     // fetches it live instead.
+    if (remoteMessage.data?.type === 'agent_hired' && remoteMessage.data?.job_id) {
+      // Hired: the job's live "agent is working" line goes (services/agentBoard.ts).
+      await removeAgentJob(remoteMessage.data.job_id as string).catch(() => {});
+    }
     const updateRoute = JOB_UPDATE_ROUTES[remoteMessage.data?.type as string];
     if (updateRoute) {
       await showJobUpdateNotification(

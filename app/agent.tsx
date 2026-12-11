@@ -1,7 +1,9 @@
 import { useAppAlert } from '@/components/app-alert';
 import { AgentJobCard } from '@/components/agent/agent-job-card';
 import { AgentOrb, OrbMood } from '@/components/agent/agent-orb';
+import { AgentAutonomyForm, useAutonomyDraft } from '@/components/agent/agent-autonomy-form';
 import { AgentSaveBar, AgentSettingsForm, useAgentDraft } from '@/components/agent/agent-settings-form';
+import { money, useAutonomy } from '@/components/agent/use-autonomy';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { liveBoardOn, setLiveBoard, syncAgentBoard } from '@/services/agentBoard';
@@ -52,12 +54,18 @@ export default function AgentScreen() {
 
   // Fresh on every visit, and every 30 s while it's on screen: the agent
   // decides in the background.
+  const { autonomy, refresh: refreshAutonomy } = useAutonomy();
+  const autonomyDraft = useAutonomyDraft(autonomy);
+  const handsOffAvailable = !!autonomy?.available;
+  const handsOff = Object.values(settings?.by_profession ?? {}).filter((m) => m === 'HIRE').length;
+
   useFocusEffect(useCallback(() => {
     load();
+    refreshAutonomy();
     liveBoardOn().then(setLive).catch(() => {});
     const timer = setInterval(() => load(), 30_000);
     return () => clearInterval(timer);
-  }, [load]));
+  }, [load, refreshAutonomy]));
 
   const working = jobs.filter((j) => ['WATCHING', 'WEIGHING', 'RECHECKING'].includes(j.state)).length;
   const picks = jobs.filter((j) => j.state === 'PICKED').length;
@@ -144,8 +152,19 @@ export default function AgentScreen() {
             )}
             <View style={s.trust}>
               <Trust icon={<Timer size={14} color="#FFCE48" />} text="Weighs applicants as they arrive" />
-              <Trust icon={<Hand size={14} color="#FFCE48" />} text="You hire with one tap" />
-              <Trust icon={<ShieldCheck size={14} color="#FFCE48" />} text="Never pays on its own" />
+              {handsOff > 0 && autonomy?.per_job_limit && autonomy?.monthly_limit ? (
+                <>
+                  <Trust icon={<Hand size={14} color="#FFCE48" />}
+                    text={`Books Hands-off jobs up to ${money(autonomy.per_job_limit)} each`} />
+                  <Trust icon={<ShieldCheck size={14} color="#FFCE48" />}
+                    text={`${money(autonomy.spent_this_month)} of ${money(autonomy.monthly_limit)} used this month`} />
+                </>
+              ) : (
+                <>
+                  <Trust icon={<Hand size={14} color="#FFCE48" />} text="You hire with one tap" />
+                  <Trust icon={<ShieldCheck size={14} color="#FFCE48" />} text="Never pays on its own" />
+                </>
+              )}
             </View>
           </Animated.View>
 
@@ -178,7 +197,12 @@ export default function AgentScreen() {
             )
           ) : (
             <>
-              <AgentSettingsForm d={draft} />
+              <AgentSettingsForm d={draft} handsOffAvailable={handsOffAvailable} />
+              {handsOffAvailable && (handsOff > 0 || Object.values(draft.draft.by_profession).includes('HIRE')
+                || autonomy?.per_job_limit || autonomy?.contact_phone) ? (
+                <AgentAutonomyForm a={autonomyDraft} disabled={draft.saving}
+                  handsOff={Object.values(draft.draft.by_profession).filter((m) => m === 'HIRE').length} />
+              ) : null}
               {Platform.OS === 'android' && (
                 <View style={s.liveRow}>
                   <BellRing size={18} color="#6B7280" />
@@ -197,7 +221,7 @@ export default function AgentScreen() {
       )}
 
       <View style={[s.saveDock, { bottom: 16 + insets.bottom }]} pointerEvents="box-none">
-        <AgentSaveBar d={draft} />
+        <AgentSaveBar d={draft} a={autonomyDraft} />
       </View>
       {appAlert.element}
     </View>
