@@ -1,4 +1,4 @@
-import { AgentAutonomy, SkoFyApi } from '@/services/api';
+import { AgentAutonomy, SkoFyApi, forgetOnSignOut } from '@/services/api';
 import { useCallback, useEffect, useState } from 'react';
 
 // What the agent may do alone (docs/AI_CUSTOMER_AGENT_DESIGN.md §13), shared by
@@ -11,6 +11,7 @@ export function setAutonomy(next: AgentAutonomy | null) {
   cached = next;
   listeners.forEach((l) => l(next));
 }
+forgetOnSignOut(() => setAutonomy(null));   // they're this account's limits
 
 export async function loadAutonomy(): Promise<AgentAutonomy | null> {
   try {

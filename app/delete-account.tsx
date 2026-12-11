@@ -6,7 +6,6 @@ import { useBottomInset } from '@/hooks/use-bottom-inset';
 import { AccountDeletionStatus, SkoFyApi } from '@/services/api';
 import { signOutDevice } from '@/services/callManager';
 import { clearHomeCache } from '@/services/homeCache';
-import { setAutonomy } from '@/components/agent/use-autonomy';
 import { router } from 'expo-router';
 import { AlertTriangle, Archive, ChevronLeft, Clock, Trash2 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -55,7 +54,6 @@ export default function DeleteAccountScreen() {
       // Signed out everywhere by the server already; this clears the phone too.
       await signOutDevice();
       await clearHomeCache().catch(() => {});
-      setAutonomy(null);
       appAlert.show('success', 'Account closed', r.message, [
         { text: 'OK', variant: 'primary', onPress: () => router.replace('/login') },
       ]);

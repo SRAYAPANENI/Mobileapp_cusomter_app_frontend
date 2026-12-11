@@ -22,7 +22,7 @@
 import notifee, { AndroidImportance, AndroidStyle, AndroidVisibility } from '@notifee/react-native';
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
-import type { JobAgent, JobAgentState } from './api';
+import { forgetOnSignOut, type JobAgent, type JobAgentState } from './api';
 
 const LIVE_CHANNEL = 'hiring_agent_live';
 const ALERT_CHANNEL = 'hiring_agent_alerts';
@@ -73,6 +73,12 @@ function save(stored: Stored) {
 }
 
 const supported = () => Platform.OS === 'android';
+
+// Signed out: this account's jobs leave the phone (their notifications are
+// cancelled with the rest). The live-board switch goes back to on for whoever's next.
+forgetOnSignOut(() => {
+  queue = queue.then(() => { try { const f = storeFile(); if (f?.exists) f.delete(); } catch { /* best effort */ } });
+});
 
 // Pushes can arrive together (a burst of jobs after a settings change), and
 // each reads, changes and writes the one stored board: run them one at a

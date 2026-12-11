@@ -52,11 +52,19 @@ export function RatingModal({ visible, onClose, onSubmit, providerName, onSkip, 
   });
   const [comment, setComment] = useState('');
   const [offApp, setOffApp] = useState<OffAppAnswer>(NO_OFF_APP_ANSWER);
-  // One answer per job: a sheet reused for the next job starts fresh.
-  useEffect(() => { if (visible) setOffApp(NO_OFF_APP_ANSWER); }, [visible, providerName]);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Opens fresh every time — skipped and opened again, or reused for the
+  // next job: no stars, words, answer or error left from before.
+  useEffect(() => {
+    if (!visible) return;
+    setRatings({ skill_rating: 0, punctuality_rating: 0, behaviour_rating: 0, communication_rating: 0 });
+    setComment('');
+    setOffApp(NO_OFF_APP_ANSWER);
+    setIsSubmitted(false);
+    setError(null);
+  }, [visible, providerName]);
 
   const setDimension = (key: keyof RatingDimensions, value: number) => {
     setRatings(prev => ({ ...prev, [key]: value }));

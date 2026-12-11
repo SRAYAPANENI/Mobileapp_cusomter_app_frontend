@@ -119,6 +119,15 @@ async function readSecure(key: string): Promise<string | null> {
   }
 }
 
+// Whatever holds this account's data in memory or on the phone registers how
+// to forget it; it's forgotten whenever the session is cleared (sign-out,
+// deleted account, an ended session), so the next account never sees it.
+const signOutForgets = new Set<() => void>();
+export function forgetOnSignOut(forget: () => void): () => void {
+  signOutForgets.add(forget);
+  return () => { signOutForgets.delete(forget); };
+}
+
 export const TokenStore = {
   async setTokens(access: string, refresh: string) {
     signedOutOnPurpose = false;          // a new login (endSession)
@@ -155,6 +164,7 @@ export const TokenStore = {
     await SecureStore.deleteItemAsync(REGISTERING_KEY);
     // Nothing of this account's stays on hand for the next one.
     queryClient.clear();
+    signOutForgets.forEach((forget) => { try { forget(); } catch { /* best effort */ } });
   },
 };
 

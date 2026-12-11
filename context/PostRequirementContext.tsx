@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
+import { forgetOnSignOut } from '@/services/api';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { JobChoice } from '@/services/job-shape';
 import { CareSheet } from '@/services/care-sheet';
 
@@ -58,6 +59,8 @@ interface PostRequirementContextType {
   data: PostRequirementData;
   updateData: (updates: Partial<PostRequirementData>) => void;
   resetData: () => void;
+  /** A new post: nothing from an earlier one, abandoned or not — only `with`. */
+  startNew: (with_: Partial<PostRequirementData>) => void;
 }
 
 const initialData: PostRequirementData = {
@@ -104,8 +107,16 @@ export function PostRequirementProvider({ children }: { children: React.ReactNod
     setData(initialData);
   };
 
+  const startNew = (with_: Partial<PostRequirementData>) => {
+    setData({ ...initialData, ...with_ });
+  };
+
+  // A half-written post is this customer's (their photos, their address):
+  // gone when they sign out.
+  useEffect(() => forgetOnSignOut(() => setData(initialData)), []);
+
   return (
-    <PostRequirementContext.Provider value={{ data, updateData, resetData }}>
+    <PostRequirementContext.Provider value={{ data, updateData, resetData, startNew }}>
       {children}
     </PostRequirementContext.Provider>
   );

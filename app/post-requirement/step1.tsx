@@ -46,7 +46,7 @@ export default function DescribeProblemScreen() {
   const appAlert = useAppAlert();
   // Camera or gallery for photos, in the app's own popup (components/photo-picker.tsx).
   const photoPicker = usePhotoPicker();
-  const { data, updateData } = usePostRequirement();
+  const { data, updateData, startNew } = usePostRequirement();
   const params = useLocalSearchParams<{ selectedAddress?: string; lat?: string; lng?: string; profession?: string }>();
 
   const [analyzing, setAnalyzing] = useState(false);
@@ -63,7 +63,10 @@ export default function DescribeProblemScreen() {
     if (params.profession) {
       updates.profession = params.profession;
     }
-    if (Object.keys(updates).length > 0) updateData(updates);
+    // Every way in (home, voice, the + button) starts a new post: an earlier
+    // one backed out of mustn't carry its photos, words or skills into this
+    // one — its skills could belong to another profession.
+    startNew(updates);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

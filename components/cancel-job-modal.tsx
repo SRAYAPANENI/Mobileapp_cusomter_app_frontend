@@ -67,6 +67,10 @@ export function CancelJobModal({ visible, jobId, scenario = 'pre-hire', onClose,
   // What cancelling now does with the visiting fee — the server decides it
   // from where the provider is (docs/MONEY_RULES_DESIGN.md §3).
   const [preview, setPreview] = useState<CancelPreview | null>(null);
+  // Opens fresh: no reason picked or typed last time, and no old error.
+  useEffect(() => {
+    if (visible) { setSelectedReason(null); setOtherReason(''); setError(null); }
+  }, [visible, jobId]);
 
   useEffect(() => {
     if (!visible || scenario === 'pre-hire') { setPreview(null); return; }

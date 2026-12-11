@@ -33,7 +33,6 @@ import { clearPushForSignOut, initCallManager, registerFcmToken } from '@/servic
 import { startAppConfigSocket } from '@/services/app-config-socket';
 import { STRIPE_PUBLISHABLE_KEY, staleSessionCleared, setSessionExpiredHandler, storedAccessToken } from '@/services/api';
 import { clearHomeCache } from '@/services/homeCache';
-import { setAutonomy } from '@/components/agent/use-autonomy';
 import { NetworkStatusBanner } from '@/components/network-status-banner';
 import { ActiveJobStatusBanner } from '@/components/active-job-status-banner';
 import AppLockGate from '@/components/app-lock-gate';
@@ -102,7 +101,6 @@ export default function RootLayout() {
       // still have a stale file sitting there if something about that
       // check were ever wrong.
       clearHomeCache().catch(() => {});
-      setAutonomy(null);   // the agent's limits are this account's too
       // A stale leftover token can 401 a background call (e.g. FCM
       // registration or the app-config socket on launch) while the person
       // is on a screen that never needed a session in the first place —

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, Platform, StyleSheet } from 'react-native';
 import { TextInput } from '@/components/scaled-text';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -31,6 +31,8 @@ export function DisputeModal({ visible, jobId, onClose, onDisputed }: DisputeMod
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Opens fresh: a reason typed and cancelled, or the last error, isn't left in it.
+  useEffect(() => { if (visible) { setReason(''); setError(null); } }, [visible, jobId]);
 
   const canSubmit = reason.trim().length >= MIN_REASON_LENGTH && !submitting;
 
