@@ -705,11 +705,19 @@ export interface CheckoutBreakdown {
 /** The middle half of accepted quotes for a kind of job nearby (§11). */
 export interface PriceRange { low: number; typical: number; high: number; samples: number }
 
+/** How long the agent waits for better applicants. */
+export type AgentPatience = 'FAST' | 'BALANCED' | 'BEST';
+
 /** The customer's hiring agent. `min_rating` applies to providers with reviews only. */
 export interface AgentSettings {
   enabled: boolean;
   wishes: string | null;
   min_rating: number | null;
+  patience: AgentPatience;
+  /** Only professions set apart from the main switch; the rest follow it. */
+  by_profession: Record<string, 'OFF' | 'SUGGEST'>;
+  /** Read-only: professions worth offering a setting for (the customer's own first). */
+  professions?: string[];
 }
 
 export interface AgentSuggestion {

@@ -3,10 +3,10 @@ import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { useButtonRowFit } from '@/hooks/use-button-row-fit';
-import { AgentSettings, SkoFyApi } from '@/services/api';
+import { AgentPatience, AgentSettings, SkoFyApi } from '@/services/api';
 import { Sparkles } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 const MAX_WISHES = 500;
@@ -14,6 +14,13 @@ const RATINGS: { value: number | null; label: string }[] = [
   { value: null, label: 'Any' },
   { value: 4, label: '4.0★ +' },
   { value: 4.5, label: '4.5★ +' },
+];
+
+// Presets: how long it waits for better applicants (app/domain/customer_agent.py PATIENCE_WINDOWS).
+const PATIENCE: { value: AgentPatience; title: string; detail: string }[] = [
+  { value: 'FAST', title: 'Fastest', detail: 'Picks quickly. Good for urgent jobs.' },
+  { value: 'BALANCED', title: 'Balanced', detail: 'Waits a little for better people, then picks.' },
+  { value: 'BEST', title: 'Best match', detail: 'Waits longest for the strongest applicant.' },
 ];
 
 interface Props {
@@ -33,6 +40,9 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
   const [enabled, setEnabled] = useState(false);
   const [wishes, setWishes] = useState('');
   const [minRating, setMinRating] = useState<number | null>(null);
+  const [patience, setPatience] = useState<AgentPatience>('BALANCED');
+  const [byProfession, setByProfession] = useState<Record<string, 'OFF' | 'SUGGEST'>>({});
+  const [professions, setProfessions] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -45,6 +55,9 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
         setEnabled(s.enabled);
         setWishes(s.wishes ?? '');
         setMinRating(s.min_rating);
+        setPatience(s.patience ?? 'BALANCED');
+        setByProfession(s.by_profession ?? {});
+        setProfessions(s.professions ?? []);
       })
       .catch(() => { /* shown as off; saving still works */ })
       .finally(() => setLoaded(true));
@@ -55,7 +68,7 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
     setRefusal(null);
     try {
       const kept = await SkoFyApi.agent.updateSettings({
-        enabled, wishes: wishes.trim() || null, min_rating: minRating,
+        enabled, wishes: wishes.trim() || null, min_rating: minRating, patience, by_profession: byProfession,
       });
       onSaved?.(kept);
       onMessage('success', kept.enabled ? 'Your agent is on' : 'Your agent is off',
@@ -72,10 +85,23 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
     }
   };
 
+  // "Best match" also asks for 4.5★ and up, unless the customer chose a bar already.
+  const choosePatience = (value: AgentPatience) => {
+    setPatience(value);
+    if (value === 'BEST' && minRating == null) setMinRating(4.5);
+  };
+  const toggleProfession = (name: string, on: boolean) => setByProfession((prev) => {
+    const next = { ...prev };
+    if (on) delete next[name]; else next[name] = 'OFF';
+    return next;
+  });
+
   return (
     <Popup closeOn={saving ? 'none' : 'back'} visible={visible} transparent animationType="fade" onClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={s.overlay}>
         <PopupCard style={s.sheet}>
+          <ScrollView style={s.scroll} contentContainerStyle={s.scrollBody} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
           <View style={s.row}>
             <View style={s.badge}><Sparkles size={16} color="#111827" /></View>
             <ThemedText style={s.title}>Your hiring agent</ThemedText>
@@ -95,6 +121,21 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
                   trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
                   accessibilityLabel="Suggest whom to hire" />
               </View>
+
+              <ThemedText style={s.label}>How should it choose?</ThemedText>
+              {PATIENCE.map((p) => {
+                const on = patience === p.value;
+                return (
+                  <TouchableOpacity key={p.value} style={[s.preset, on && s.presetOn]} onPress={() => choosePatience(p.value)}
+                    disabled={saving} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                    <View style={[s.radio, on && s.radioOn]}>{on && <View style={s.radioDot} />}</View>
+                    <View style={{ flex: 1 }}>
+                      <ThemedText style={s.presetTitle}>{p.title}</ThemedText>
+                      <ThemedText style={s.hint}>{p.detail}</ThemedText>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
 
               <ThemedText style={s.label}>What matters to you</ThemedText>
               <TextInput style={[s.input, s.wishes, refusal && s.inputError]} multiline value={wishes}
@@ -119,8 +160,27 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
                 ))}
               </View>
               <ThemedText style={s.hint}>New providers without reviews are still considered.</ThemedText>
+
+              {professions.length > 0 && (
+                <>
+                  <ThemedText style={s.label}>Use it for</ThemedText>
+                  {professions.map((name) => {
+                    const on = byProfession[name] !== 'OFF';
+                    return (
+                      <View key={name} style={[s.row, s.toggleRow]}>
+                        <ThemedText style={s.professionName} numberOfLines={1}>{name}</ThemedText>
+                        <Switch value={on} onValueChange={(v) => toggleProfession(name, v)} disabled={saving || !enabled}
+                          trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
+                          accessibilityLabel={`Use the agent for ${name}`} />
+                      </View>
+                    );
+                  })}
+                  <ThemedText style={s.hint}>Turned off: you choose yourself for that kind of job.</ThemedText>
+                </>
+              )}
             </>
           )}
+          </ScrollView>
 
           <View style={[s.row, fit.row, { marginTop: 6 }]}>
             <TouchableOpacity style={[s.secondary, fit.button]} onPress={onClose} disabled={saving}>
@@ -140,7 +200,16 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
 
 const s = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  sheet: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 10 },
+  sheet: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 10, maxHeight: '90%' },
+  scroll: { flexGrow: 0 },
+  scrollBody: { gap: 10 },
+  preset: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: '#E5E7EB' },
+  presetOn: { borderColor: '#111827', backgroundColor: '#FEF3C7' },
+  presetTitle: { fontSize: 13.5, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: '#9CA3AF', alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: '#111827' },
+  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#111827' },
+  professionName: { flex: 1, fontSize: 13.5, lineHeight: 19, fontFamily: Fonts.poppins, color: '#111827' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   badge: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#FFCE48', alignItems: 'center', justifyContent: 'center' },
