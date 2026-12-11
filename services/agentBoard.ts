@@ -74,6 +74,16 @@ function save(stored: Stored) {
 
 const supported = () => Platform.OS === 'android';
 
+// Pushes can arrive together (a burst of jobs after a settings change), and
+// each reads, changes and writes the one stored board: run them one at a
+// time, or the second write loses the first one's line.
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(work: () => Promise<T>): Promise<T> {
+  const run = queue.then(work, work);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 async function channels() {
   await notifee.createChannel({
     id: LIVE_CHANNEL, name: 'Hiring agent — live status', importance: AndroidImportance.LOW,
@@ -105,37 +115,48 @@ function entryFromAgent(a: JobAgent): BoardEntry {
 
 /** One job's status changed. `alert`: a pick or "needs you" — with sound,
  *  and `alertBody` (the pick's own words) in place of the headline. */
-export async function applyAgentStatus(entry: BoardEntry, alert = false, alertBody?: string): Promise<void> {
-  if (!supported()) return;
-  const stored = await load();
-  if (SHOWN.includes(entry.state)) stored.entries[entry.jobId] = entry;
-  else delete stored.entries[entry.jobId];
-  save(stored);
-  await render(stored, alert ? { jobId: entry.jobId, body: alertBody } : null);
+export function applyAgentStatus(entry: BoardEntry, alert = false, alertBody?: string): Promise<void> {
+  if (!supported()) return Promise.resolve();
+  return serial(async () => {
+    const stored = await load();
+    if (SHOWN.includes(entry.state)) {
+      stored.entries[entry.jobId] = entry;
+    } else {
+      // Done, paused or off: its line goes (render only draws what's left).
+      delete stored.entries[entry.jobId];
+      await notifee.cancelNotification(jobNotificationId(entry.jobId)).catch(() => {});
+    }
+    save(stored);
+    await render(stored, alert ? { jobId: entry.jobId, body: alertBody } : null);
+  });
 }
 
 /** The whole board, from the server (the agent screen, the home screen):
  *  lines for jobs no longer worked on go. */
-export async function syncAgentBoard(agents: JobAgent[]): Promise<void> {
-  if (!supported()) return;
-  const stored = await load();
-  const before = Object.keys(stored.entries);
-  stored.entries = {};
-  for (const a of agents) if (SHOWN.includes(a.state)) stored.entries[a.job_id] = entryFromAgent(a);
-  save(stored);
-  for (const id of before) if (!stored.entries[id]) await notifee.cancelNotification(jobNotificationId(id)).catch(() => {});
-  await render(stored, null);
+export function syncAgentBoard(agents: JobAgent[]): Promise<void> {
+  if (!supported()) return Promise.resolve();
+  return serial(async () => {
+    const stored = await load();
+    const before = Object.keys(stored.entries);
+    stored.entries = {};
+    for (const a of agents) if (SHOWN.includes(a.state)) stored.entries[a.job_id] = entryFromAgent(a);
+    save(stored);
+    for (const id of before) if (!stored.entries[id]) await notifee.cancelNotification(jobNotificationId(id)).catch(() => {});
+    await render(stored, null);
+  });
 }
 
 /** One job is done on the phone already (hired from the app): its line goes now. */
-export async function removeAgentJob(jobId: string): Promise<void> {
-  if (!supported()) return;
-  const stored = await load();
-  if (!stored.entries[jobId]) return;
-  delete stored.entries[jobId];
-  save(stored);
-  await notifee.cancelNotification(jobNotificationId(jobId)).catch(() => {});
-  await render(stored, null);
+export function removeAgentJob(jobId: string): Promise<void> {
+  if (!supported()) return Promise.resolve();
+  return serial(async () => {
+    const stored = await load();
+    if (!stored.entries[jobId]) return;
+    delete stored.entries[jobId];
+    save(stored);
+    await notifee.cancelNotification(jobNotificationId(jobId)).catch(() => {});
+    await render(stored, null);
+  });
 }
 
 export async function liveBoardOn(): Promise<boolean> {
@@ -143,18 +164,20 @@ export async function liveBoardOn(): Promise<boolean> {
 }
 
 /** The customer's switch for the live board (alerts for picks still come). */
-export async function setLiveBoard(on: boolean): Promise<void> {
-  if (!supported()) return;
-  const stored = await load();
-  stored.live = on;
-  save(stored);
-  if (!on) {
-    for (const id of Object.keys(stored.entries)) {
-      const e = stored.entries[id];
-      if (WORKING.includes(e.state)) await notifee.cancelNotification(jobNotificationId(id)).catch(() => {});
+export function setLiveBoard(on: boolean): Promise<void> {
+  if (!supported()) return Promise.resolve();
+  return serial(async () => {
+    const stored = await load();
+    stored.live = on;
+    save(stored);
+    if (!on) {
+      for (const id of Object.keys(stored.entries)) {
+        const e = stored.entries[id];
+        if (WORKING.includes(e.state)) await notifee.cancelNotification(jobNotificationId(id)).catch(() => {});
+      }
     }
-  }
-  await render(stored, null);
+    await render(stored, null);
+  });
 }
 
 async function render(stored: Stored, alert: { jobId: string; body?: string } | null): Promise<void> {
@@ -184,7 +207,9 @@ async function render(stored: Stored, alert: { jobId: string; body?: string } | 
     id: SUMMARY_ID,
     title: 'Your hiring agent',
     body: parts.join(' · '),
-    data: { jobUpdateJobId: '', jobUpdateRoute: '/agent' },
+    // Not jobUpdate data: tapping that cancels the notification, and
+    // cancelling a group's summary takes every job's line with it.
+    data: { agentHub: '1' },
     android: {
       channelId: LIVE_CHANNEL, groupId: GROUP, groupSummary: true, onlyAlertOnce: true, color: '#FFCE48',
       pressAction: { id: 'default' },
@@ -214,7 +239,9 @@ async function showJob(e: BoardEntry, alerting: boolean, alertBody?: string): Pr
       color: ready ? '#059669' : '#FFCE48',
       pressAction: { id: 'default' },
       // The system counts down to when it decides — no push needed for that.
-      ...(working && deadline && deadline > Date.now()
+      // Only while it weighs: with nobody applied there's nothing to decide,
+      // and a deadline that passes with none would count on below zero.
+      ...(e.state === 'WEIGHING' && deadline && deadline > Date.now()
         ? { showTimestamp: true, timestamp: deadline, showChronometer: true, chronometerDirection: 'down' as const }
         : {}),
       ...(progress !== null ? { progress: { max: 100, current: progress } } : {}),

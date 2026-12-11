@@ -664,6 +664,23 @@ async function showJobUpdateNotification(jobId: string, title: string, body: str
   });
 }
 
+/** A tap on the hiring agent's live board (services/agentBoard.ts): a job's
+ *  line opens its applicants, its "Agent" button and the group's summary the
+ *  agent screen. Never cancelled here: each line is replaced when its status
+ *  changes, and cancelling the summary would take the whole group. */
+function openAgentNotification(data: Record<string, any> | undefined, actionId?: string): boolean {
+  const agentJobId = data?.agentJobId as string | undefined;
+  if (data?.agentHub || (agentJobId && actionId === 'agent-hub')) {
+    safeNavigate(() => router.push('/agent' as any));
+    return true;
+  }
+  if (agentJobId) {
+    openJobUpdate(agentJobId, '/applicants');
+    return true;
+  }
+  return false;
+}
+
 function openJobUpdate(jobId: string, route: string) {
   // No job (Terms, Regular bookings, Account standing): the screen itself.
   safeNavigate(() => (jobId ? openJobScreen(route, jobId) : router.push(route as any)));
@@ -830,11 +847,8 @@ function handleNotifeeEvent(type: EventType, detail: any) {
 
   // The hiring agent's live notification (services/agentBoard.ts): its
   // "Agent" button opens the agent screen; the rest open that job's applicants.
-  const agentJobId = detail.notification?.data?.agentJobId as string | undefined;
-  if (agentJobId && (type === EventType.PRESS || type === EventType.ACTION_PRESS)) {
-    if (detail.pressAction?.id === 'agent-hub') safeNavigate(() => router.push('/agent' as any));
-    else openJobUpdate(agentJobId, '/applicants');
-    return;   // stays: it's the job's live line, replaced when the status changes
+  if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {
+    if (openAgentNotification(detail.notification?.data, detail.pressAction?.id)) return;
   }
 
   // Keyed on its route: one with no job (an empty id) used to be a dead tap.
@@ -931,6 +945,7 @@ export async function handleInitialNotification(): Promise<boolean> {
       if (initial.notification?.id) notifee.cancelNotification(initial.notification.id);
       return true;
     }
+    if (openAgentNotification(initial.notification?.data, initial.pressAction?.id)) return true;
     const jobUpdateJobId = initial.notification?.data?.jobUpdateJobId as string | undefined;
     const jobUpdateRoute = initial.notification?.data?.jobUpdateRoute as string | undefined;
     if (jobUpdateJobId || jobUpdateRoute) {
