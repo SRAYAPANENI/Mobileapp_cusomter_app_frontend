@@ -37,6 +37,10 @@ interface Props {
 export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Props) {
   const fit = useButtonRowFit();
   const [loaded, setLoaded] = useState(false);
+  // Couldn't read their settings: nothing may be saved, or the defaults on
+  // screen would overwrite what they set before.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [enabled, setEnabled] = useState(false);
   const [wishes, setWishes] = useState('');
   const [minRating, setMinRating] = useState<number | null>(null);
@@ -49,6 +53,7 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
   useEffect(() => {
     if (!visible) return;
     setLoaded(false);
+    setLoadFailed(false);
     setRefusal(null);
     SkoFyApi.agent.getSettings()
       .then((s) => {
@@ -59,9 +64,9 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
         setByProfession(s.by_profession ?? {});
         setProfessions(s.professions ?? []);
       })
-      .catch(() => { /* shown as off; saving still works */ })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoaded(true));
-  }, [visible]);
+  }, [visible, attempt]);
 
   const save = async () => {
     setSaving(true);
@@ -113,6 +118,13 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
 
           {!loaded ? (
             <ActivityIndicator color="#FFCE48" style={{ marginVertical: 24 }} />
+          ) : loadFailed ? (
+            <View style={s.failed}>
+              <ThemedText style={s.muted}>{"We couldn't load your agent's settings. Check your connection and try again."}</ThemedText>
+              <TouchableOpacity style={s.retry} onPress={() => setAttempt((n) => n + 1)} accessibilityRole="button">
+                <ThemedText style={s.secondaryText}>Try again</ThemedText>
+              </TouchableOpacity>
+            </View>
           ) : (
             <>
               <View style={[s.row, s.toggleRow]}>
@@ -186,8 +198,8 @@ export function AgentSettingsSheet({ visible, onClose, onSaved, onMessage }: Pro
             <TouchableOpacity style={[s.secondary, fit.button]} onPress={onClose} disabled={saving}>
               <ThemedText onTextLayout={fit.onLabelLayout} style={s.secondaryText}>Cancel</ThemedText>
             </TouchableOpacity>
-            <TouchableOpacity style={[[s.primary, (!loaded || saving) && { opacity: 0.5 }], fit.button]}
-              disabled={!loaded || saving} onPress={save}>
+            <TouchableOpacity style={[[s.primary, (!loaded || loadFailed || saving) && { opacity: 0.5 }], fit.button]}
+              disabled={!loaded || loadFailed || saving} onPress={save}>
               {saving ? <ActivityIndicator color="#111827" />
                 : <ThemedText onTextLayout={fit.onLabelLayout} style={s.primaryText}>Save</ThemedText>}
             </TouchableOpacity>
@@ -220,6 +232,8 @@ const s = StyleSheet.create({
   muted: { fontSize: 12.5, lineHeight: 18, fontFamily: Fonts.poppins, color: '#6B7280' },
   hint: { fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppins, color: '#9CA3AF', flexShrink: 1 },
   error: { color: '#DC2626' },
+  failed: { gap: 12, paddingVertical: 12 },
+  retry: { alignSelf: 'flex-start', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 12, backgroundColor: '#F3F4F6' },
   chip: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#E5E7EB' },
   chipOn: { borderColor: '#111827', backgroundColor: '#FEF3C7' },
   chipText: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
