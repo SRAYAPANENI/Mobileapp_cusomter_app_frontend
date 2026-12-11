@@ -59,6 +59,7 @@ function ApplicantCard({
   index,
   isHired,
   isHiring,
+  agentPick,
   jobId,
   onHire,
   onReject
@@ -67,6 +68,9 @@ function ApplicantCard({
   index: number;
   isHired: boolean;
   isHiring: boolean;
+  // The hiring agent suggested this one: marked, since before a hire the
+  // suggestion can't name them.
+  agentPick?: boolean;
   jobId?: string;
   onHire: () => void;
   onReject: () => void;
@@ -78,8 +82,14 @@ function ApplicantCard({
   return (
     <Animated.View
       entering={FadeInDown.delay(index * 100)}
-      style={styles.card}
+      style={[styles.card, agentPick && styles.agentPickCard]}
     >
+      {agentPick && (
+        <View style={styles.agentPickTag} accessibilityLabel="Your agent's pick">
+          <Sparkles size={12} color="#111827" />
+          <ThemedText style={styles.agentPickText}>{"Your agent's pick"}</ThemedText>
+        </View>
+      )}
       <TouchableOpacity
         style={styles.cardHeader}
         activeOpacity={0.7}
@@ -457,6 +467,19 @@ export default function ApplicantsScreen() {
     SkoFyApi.agent.getSettings().then((st) => setAgentOn(st.enabled)).catch(() => setAgentOn(null));
   }, []);
 
+  // The agent decides in the background: while it's on and the job takes
+  // applicants, its pick is checked now and then, so it appears without a reload.
+  const jobOpen = jobStatus === 'POSTED' || jobStatus === 'DISTRIBUTED';
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!agentOn || !jobOpen || !jobId) return;
+      const timer = setInterval(() => {
+        SkoFyApi.agent.getSuggestion(jobId).then(setSuggestion).catch(() => {});
+      }, 30_000);
+      return () => clearInterval(timer);
+    }, [agentOn, jobOpen, jobId])
+  );
+
   const handleDismissSuggestion = async () => {
     if (!jobId || dismissing) return;
     setDismissing(true);
@@ -474,6 +497,16 @@ export default function ApplicantsScreen() {
   // Shown only while the one it names is still in the list.
   const shownSuggestion = suggestion && (suggestion.kind === 'NONE_SUITABLE'
     || applicants.some((a: any) => a.applicationId === suggestion.application_id)) ? suggestion : null;
+  // Who the pick is, as their card shows them — the name is often hidden
+  // until hired, so the card's own figures identify them.
+  const picked: any = shownSuggestion?.application_id
+    ? applicants.find((a: any) => a.applicationId === shownSuggestion.application_id) : null;
+  const pickSummary = picked ? [
+    shownSuggestion?.provider_name ? null : picked.name,
+    picked.reviewCount > 0 && picked.rating ? `★ ${Number(picked.rating).toFixed(1)}` : 'New',
+    `${picked.jobsCompleted} job${picked.jobsCompleted === 1 ? '' : 's'} done`,
+    picked.distance,
+  ].filter(Boolean).join(' · ') : null;
 
   // Live: someone applied or withdrew — the list follows at once, so a
   // withdrawn applicant is gone before anyone taps Hire on them.
@@ -494,6 +527,7 @@ export default function ApplicantsScreen() {
     const outcome = await hireFlow.hire(applicationId, providerId);
     if (outcome.hired) {
       setHiredIds(prev => [...prev, applicationId]);
+      setSuggestion(null);   // hired: the agent's pick, followed or not, is settled
     } else if (outcome.message) {
       appAlert.show('error', 'Hire Failed', outcome.message);
       // e.g. they withdrew at that very moment: show the list as it is now.
@@ -624,6 +658,8 @@ export default function ApplicantsScreen() {
             index={index}
             isHired={hiredIds.includes(item.id)}
             isHiring={hireFlow.hiringId === ((item as any).applicationId ?? item.id)}
+            agentPick={!!shownSuggestion?.application_id
+              && shownSuggestion.application_id === ((item as any).applicationId ?? item.id)}
             jobId={jobId}
             onHire={() => handleHire((item as any).applicationId ?? item.id, item.name, (item as any).providerId)}
             onReject={() => handleReject((item as any).applicationId ?? item.id)}
@@ -633,6 +669,7 @@ export default function ApplicantsScreen() {
         ListHeaderComponent={shownSuggestion ? (
           <AgentSuggestionCard
             suggestion={shownSuggestion}
+            pickSummary={pickSummary}
             hiring={!!shownSuggestion.application_id && hireFlow.hiringId === shownSuggestion.application_id}
             dismissing={dismissing}
             onHire={() => shownSuggestion.application_id && handleHire(
@@ -778,6 +815,12 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     shadowRadius: 10,
     elevation: 3,
   },
+  agentPickCard: { borderWidth: 1.5, borderColor: '#FCD34D' },
+  agentPickTag: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start',
+    backgroundColor: '#FFCE48', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 12,
+  },
+  agentPickText: { fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
