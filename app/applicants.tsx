@@ -47,6 +47,9 @@ import { useHireFlow } from '@/hooks/use-hire-flow';
 import { useJobEvents } from '@/hooks/use-job-events';
 import { padBottom, useBottomInset } from '@/hooks/use-bottom-inset';
 import AnimatedLogoMark from '@/components/animated-logo-mark';
+import { AgentSettingsSheet } from '@/components/agent-settings-sheet';
+import { AgentSuggestionCard } from '@/components/agent-suggestion-card';
+import type { AgentSuggestion } from '@/services/api';
 
 const { width } = Dimensions.get('window');
 
@@ -360,6 +363,11 @@ export default function ApplicantsScreen() {
   const hireFlow = useHireFlow(jobId, paysUpfront, jobOnline);
   const [refreshing, setRefreshing] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
+  // The hiring agent (docs/AI_CUSTOMER_AGENT_DESIGN.md): its pick on this job, if any.
+  const [suggestion, setSuggestion] = useState<AgentSuggestion | null>(null);
+  const [dismissing, setDismissing] = useState(false);
+  const [agentOn, setAgentOn] = useState<boolean | null>(null);
+  const [agentSheet, setAgentSheet] = useState(false);
 
   const TERMINAL_STATUSES = ['COMPLETED', 'CANCELLED', 'DISPUTED', 'EXPIRED'];
   // A stale "new applicant" notification is just as likely to land here
@@ -405,6 +413,13 @@ export default function ApplicantsScreen() {
           ? data.filter((a: any) => a.status !== 'WITHDRAWN').map(mapApiApplicant)
           : []);
         setRejected((Array.isArray(job?.rejected_applicants) ? job.rejected_applicants : []).map(mapApiApplicant));
+        // Still taking applicants: the agent's pick, if it has one. A failure
+        // only hides the card — the list is what matters.
+        if (job?.status === 'POSTED' || job?.status === 'DISTRIBUTED') {
+          SkoFyApi.agent.getSuggestion(jobId).then(setSuggestion).catch(() => setSuggestion(null));
+        } else {
+          setSuggestion(null);
+        }
       })
       .catch((err) => {
         console.error('Failed to fetch applicants:', err);
@@ -436,6 +451,29 @@ export default function ApplicantsScreen() {
     const again = setTimeout(() => loadApplicants(), 4000);
     return () => clearTimeout(again);
   }, [loadError, loadApplicants]);
+
+  // On or off decides what the agent button says.
+  React.useEffect(() => {
+    SkoFyApi.agent.getSettings().then((st) => setAgentOn(st.enabled)).catch(() => setAgentOn(null));
+  }, []);
+
+  const handleDismissSuggestion = async () => {
+    if (!jobId || dismissing) return;
+    setDismissing(true);
+    try {
+      const result = await SkoFyApi.agent.dismissSuggestion(jobId);
+      setSuggestion(null);
+      appAlert.show('info', 'Got it', result.message);
+    } catch (err: any) {
+      appAlert.show('error', 'Not done', err?.message ?? 'Please try again.');
+    } finally {
+      setDismissing(false);
+    }
+  };
+
+  // Shown only while the one it names is still in the list.
+  const shownSuggestion = suggestion && (suggestion.kind === 'NONE_SUITABLE'
+    || applicants.some((a: any) => a.applicationId === suggestion.application_id)) ? suggestion : null;
 
   // Live: someone applied or withdrew — the list follows at once, so a
   // withdrawn applicant is gone before anyone taps Hire on them.
@@ -592,6 +630,17 @@ export default function ApplicantsScreen() {
           />
         )}
         keyExtractor={item => item.id}
+        ListHeaderComponent={shownSuggestion ? (
+          <AgentSuggestionCard
+            suggestion={shownSuggestion}
+            hiring={!!shownSuggestion.application_id && hireFlow.hiringId === shownSuggestion.application_id}
+            dismissing={dismissing}
+            onHire={() => shownSuggestion.application_id && handleHire(
+              shownSuggestion.application_id, shownSuggestion.provider_name ?? 'your provider',
+              shownSuggestion.provider_id ?? undefined)}
+            onDismiss={handleDismissSuggestion}
+          />
+        ) : null}
         contentContainerStyle={padBottom(styles.listContent, bottomInset)}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -628,11 +677,12 @@ export default function ApplicantsScreen() {
       )}
 
       <View style={[styles.bottomActions, { bottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 40 : 20) + 12 }]}>
-        <TouchableOpacity style={styles.aiButton}>
+        <TouchableOpacity style={styles.aiButton} onPress={() => setAgentSheet(true)}
+          accessibilityRole="button" accessibilityLabel="Hiring agent settings">
           <View style={styles.aiIconContainer}>
             <Sparkles size={16} color="#000" />
           </View>
-          <ThemedText style={styles.aiButtonText}>Hire Using AI</ThemedText>
+          <ThemedText style={styles.aiButtonText}>{agentOn ? 'Hiring agent: on' : 'Hire Using AI'}</ThemedText>
         </TouchableOpacity>
       </View>
 
@@ -662,6 +712,12 @@ export default function ApplicantsScreen() {
         />
       )}
       {!!jobId && <BookingCheckout visible={hireFlow.checkoutOpen} jobId={jobId} onBook={hireFlow.book} onClose={hireFlow.skipCheckout} />}
+      <AgentSettingsSheet
+        visible={agentSheet}
+        onClose={() => setAgentSheet(false)}
+        onSaved={(st) => { setAgentOn(st.enabled); if (!st.enabled) setSuggestion(null); }}
+        onMessage={(kind, title, message) => appAlert.show(kind, title, message)}
+      />
       {appAlert.element}
     </ThemedView>
   );

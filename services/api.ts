@@ -705,6 +705,24 @@ export interface CheckoutBreakdown {
 /** The middle half of accepted quotes for a kind of job nearby (§11). */
 export interface PriceRange { low: number; typical: number; high: number; samples: number }
 
+/** The customer's hiring agent. `min_rating` applies to providers with reviews only. */
+export interface AgentSettings {
+  enabled: boolean;
+  wishes: string | null;
+  min_rating: number | null;
+}
+
+export interface AgentSuggestion {
+  id: string;
+  /** SUGGEST: hire this applicant. NONE_SUITABLE: nobody fits; the customer decides. */
+  kind: 'SUGGEST' | 'NONE_SUITABLE';
+  application_id: string | null;
+  provider_id: string | null;
+  provider_name: string | null;
+  reason: string;
+  created_at: string;
+}
+
 /** Several skills charged by time, nearby (price_guide several_skills_guide). */
 export interface SeveralSkillsGuide extends PriceRange { unit: 'HOUR' | 'DAY' | 'NIGHT'; providers: number; sets_price: string | null }
 
@@ -1026,6 +1044,24 @@ export const SkoFyApi = {
   },
 
   // ── Customer Profile ──────────────────────────────────────────────────────
+  /** The customer's hiring agent (docs/AI_CUSTOMER_AGENT_DESIGN.md): it suggests
+   * whom to hire; the customer hires with the usual hire. */
+  agent: {
+    getSettings: async (): Promise<AgentSettings> => request('/customers/me/agent'),
+
+    /** Wishes are checked before they're saved; a refusal comes back as an error with the reason. */
+    updateSettings: async (settings: AgentSettings): Promise<AgentSettings> =>
+      request('/customers/me/agent', { method: 'PUT', body: JSON.stringify(settings) }),
+
+    /** The agent's open suggestion on a job, or null. */
+    getSuggestion: async (jobId: string): Promise<AgentSuggestion | null> =>
+      request(`/jobs/${jobId}/agent-suggestion`),
+
+    /** "Not this one": never suggested again on this job. */
+    dismissSuggestion: async (jobId: string): Promise<{ message: string }> =>
+      request(`/jobs/${jobId}/agent-suggestion/dismiss`, { method: 'POST' }),
+  },
+
   customers: {
     getProfile: async (): Promise<{
       user_id: string;

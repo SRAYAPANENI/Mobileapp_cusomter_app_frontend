@@ -21,6 +21,7 @@ import {
   Phone,
   Star,
   UserPlus,
+  Sparkles,
   Video,
   X,
   XCircle,
@@ -59,6 +60,8 @@ function getIcon(type: string) {
   switch (type) {
     case 'new_applicant':
       return { icon: UserPlus, color: '#3B82F6', bg: '#EFF6FF' };
+    case 'agent_suggestion':
+      return { icon: Sparkles, color: '#B45309', bg: '#FFFBEB' };
     case 'job_cancelled':
       return { icon: XCircle, color: '#EF4444', bg: '#FEF2F2' };
     case 'chat_message':
@@ -215,6 +218,7 @@ export default function NotificationsScreen() {
     if (item.job_id) {
       switch (item.notif_type) {
         case 'new_applicant':
+        case 'agent_suggestion':
           router.push({ pathname: '/applicants', params: { jobId: item.job_id } } as any);
           break;
         case 'chat_message':

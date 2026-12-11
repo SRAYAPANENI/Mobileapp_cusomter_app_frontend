@@ -1534,11 +1534,12 @@ export function registerBackgroundHandler() {
       );
       return;
     }
-    if (remoteMessage.data?.type === 'new_applicant') {
+    if (remoteMessage.data?.type === 'new_applicant' || remoteMessage.data?.type === 'agent_suggestion') {
       await showJobUpdateNotification(
         remoteMessage.data.job_id as string,
-        (remoteMessage.data.title as string) || 'New applicant',
-        (remoteMessage.data.body as string) || 'Someone applied to your job.',
+        (remoteMessage.data.title as string) || (remoteMessage.data?.type === 'agent_suggestion' ? "Your agent's pick" : 'New applicant'),
+        (remoteMessage.data.body as string) || (remoteMessage.data?.type === 'agent_suggestion'
+          ? 'Your hiring agent suggests someone for your job.' : 'Someone applied to your job.'),
         '/applicants',
       );
       return;
@@ -1743,11 +1744,12 @@ export function initCallManager() {
       );
       return;
     }
-    if (remoteMessage.data?.type === 'new_applicant') {
+    if (remoteMessage.data?.type === 'new_applicant' || remoteMessage.data?.type === 'agent_suggestion') {
       await showJobUpdateNotification(
         remoteMessage.data.job_id as string,
-        (remoteMessage.data.title as string) || 'New applicant',
-        (remoteMessage.data.body as string) || 'Someone applied to your job.',
+        (remoteMessage.data.title as string) || (remoteMessage.data?.type === 'agent_suggestion' ? "Your agent's pick" : 'New applicant'),
+        (remoteMessage.data.body as string) || (remoteMessage.data?.type === 'agent_suggestion'
+          ? 'Your hiring agent suggests someone for your job.' : 'Someone applied to your job.'),
         '/applicants',
       );
       return;
