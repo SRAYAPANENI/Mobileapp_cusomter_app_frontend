@@ -47,7 +47,8 @@ import { useHireFlow } from '@/hooks/use-hire-flow';
 import { useJobEvents } from '@/hooks/use-job-events';
 import { padBottom, useBottomInset } from '@/hooks/use-bottom-inset';
 import AnimatedLogoMark from '@/components/animated-logo-mark';
-import { AgentSettingsSheet } from '@/components/agent-settings-sheet';
+import { AgentDock } from '@/components/agent/agent-dock';
+import { removeAgentJob } from '@/services/agentBoard';
 import { AgentSuggestionCard } from '@/components/agent-suggestion-card';
 import type { AgentSuggestion } from '@/services/api';
 
@@ -377,7 +378,6 @@ export default function ApplicantsScreen() {
   const [suggestion, setSuggestion] = useState<AgentSuggestion | null>(null);
   const [dismissing, setDismissing] = useState(false);
   const [agentOn, setAgentOn] = useState<boolean | null>(null);
-  const [agentSheet, setAgentSheet] = useState(false);
 
   const TERMINAL_STATUSES = ['COMPLETED', 'CANCELLED', 'DISPUTED', 'EXPIRED'];
   // A stale "new applicant" notification is just as likely to land here
@@ -528,6 +528,7 @@ export default function ApplicantsScreen() {
     if (outcome.hired) {
       setHiredIds(prev => [...prev, applicationId]);
       setSuggestion(null);   // hired: the agent's pick, followed or not, is settled
+      if (jobId) removeAgentJob(jobId).catch(() => {});   // its live notification goes now
     } else if (outcome.message) {
       appAlert.show('error', 'Hire Failed', outcome.message);
       // e.g. they withdrew at that very moment: show the list as it is now.
@@ -714,13 +715,11 @@ export default function ApplicantsScreen() {
       )}
 
       <View style={[styles.bottomActions, { bottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 40 : 20) + 12 }]}>
-        <TouchableOpacity style={styles.aiButton} onPress={() => setAgentSheet(true)}
-          accessibilityRole="button" accessibilityLabel="Hiring agent settings">
-          <View style={styles.aiIconContainer}>
-            <Sparkles size={16} color="#000" />
-          </View>
-          <ThemedText style={styles.aiButtonText}>{agentOn ? 'Hiring agent: on' : 'Hire Using AI'}</ThemedText>
-        </TouchableOpacity>
+        {/* The hiring agent on this job: what it's doing, live; tap for its controls. */}
+        {!!jobId && jobOpen && (
+          <AgentDock jobId={jobId} refreshKey={`${applicants.length}:${suggestion?.id ?? ''}`}
+            onError={(m) => appAlert.show('error', 'Not changed', m)} />
+        )}
       </View>
 
       <AppAlert
@@ -749,12 +748,6 @@ export default function ApplicantsScreen() {
         />
       )}
       {!!jobId && <BookingCheckout visible={hireFlow.checkoutOpen} jobId={jobId} onBook={hireFlow.book} onClose={hireFlow.skipCheckout} />}
-      <AgentSettingsSheet
-        visible={agentSheet}
-        onClose={() => setAgentSheet(false)}
-        onSaved={(st) => { setAgentOn(st.enabled); if (!st.enabled) setSuggestion(null); }}
-        onMessage={(kind, title, message) => appAlert.show(kind, title, message)}
-      />
       {appAlert.element}
     </ThemedView>
   );
@@ -1074,34 +1067,6 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     bottom: Platform.OS === 'ios' ? 40 : 20,
     left: 20,
     right: 20,
-  },
-  aiButton: {
-    height: 60,
-    backgroundColor: '#FFCE48',
-    borderRadius: 30,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
-    shadowColor: '#FFCE48',
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  aiIconContainer: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#000',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  aiButtonText: {
-    fontSize: 18,
-    lineHeight: 24,
-    fontFamily: Fonts.poppinsBold,
-    color: '#000',
   },
   modalOverlay: {
     flex: 1,

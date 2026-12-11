@@ -1,4 +1,5 @@
 import notifee from '@notifee/react-native';
+import { AgentHeaderButton, AgentHomeCard, useAgentSummary } from '@/components/agent/agent-home';
 import { useNotificationNudge } from '@/hooks/use-notification-nudge';
 import { AppAlert } from '@/components/app-alert';
 import AnimatedBrandMark from '@/components/animated-brand-mark';
@@ -532,6 +533,8 @@ export default function HomeScreen() {
 
   // All actionable jobs sorted by urgency (IN_PROGRESS → ACCEPTED → applicants → waiting)
   // Guard on dismissedIdsReady so dismissed jobs don't flash on login before SecureStore resolves
+  // The hiring agent at a glance: the header's agent button and the live card.
+  const agentSummary = useAgentSummary();
   const activeJobs = dismissedIdsReady
     ? jobs
         .filter(j =>
@@ -1696,10 +1699,14 @@ export default function HomeScreen() {
             <View style={styles.headerBrandLeft}>
               <AnimatedBrandMark size={28} nameSize={20} centered={false} />
             </View>
-            <TouchableOpacity style={styles.notificationButton} onPress={() => { setUnreadNotifCount(0); router.push('/notifications'); }}>
-              <Bell size={22} color="#111827" />
-              {unreadNotifCount > 0 && <View style={styles.notifBadge} />}
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {/* The hiring agent: one tap away from anywhere on home. */}
+              <AgentHeaderButton summary={agentSummary} />
+              <TouchableOpacity style={styles.notificationButton} onPress={() => { setUnreadNotifCount(0); router.push('/notifications'); }}>
+                <Bell size={22} color="#111827" />
+                {unreadNotifCount > 0 && <View style={styles.notifBadge} />}
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Greeting — name inline, not its own big line; omitted entirely
@@ -1724,6 +1731,9 @@ export default function HomeScreen() {
             <ChevronRight size={15} color="#6B7280" />
           </TouchableOpacity>
         </Reanimated.View>
+
+        {/* ── The hiring agent, live: what it's doing on your jobs. ── */}
+        <AgentHomeCard summary={agentSummary} />
 
         {/* ── Persistent voice-first hero (always visible) — this is the
              app's primary action; Explore Skills below is a secondary

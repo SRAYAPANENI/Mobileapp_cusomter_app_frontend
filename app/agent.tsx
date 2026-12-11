@@ -1,0 +1,252 @@
+import { useAppAlert } from '@/components/app-alert';
+import { AgentJobCard } from '@/components/agent/agent-job-card';
+import { AgentOrb, OrbMood } from '@/components/agent/agent-orb';
+import { AgentSaveBar, AgentSettingsForm, useAgentDraft } from '@/components/agent/agent-settings-form';
+import { ThemedText } from '@/components/themed-text';
+import { Fonts } from '@/constants/theme';
+import { liveBoardOn, setLiveBoard, syncAgentBoard } from '@/services/agentBoard';
+import { AgentSettings, JobAgent, SkoFyApi } from '@/services/api';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { BellRing, ChevronLeft, Hand, ShieldCheck, Sparkles, Timer } from 'lucide-react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Switch, TouchableOpacity, View,
+} from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+type Tab = 'jobs' | 'settings';
+
+// The customer's hiring agent, in one place (docs/AI_CUSTOMER_AGENT_DESIGN.md
+// §12): what it's doing on each open job right now, and how it chooses.
+// Reached from the home screen's agent button, a job's applicants, Profile →
+// Settings, and its notifications.
+export default function AgentScreen() {
+  const insets = useSafeAreaInsets();
+  const appAlert = useAppAlert();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'settings' ? 'settings' : 'jobs');
+  const [settings, setSettings] = useState<AgentSettings | null>(null);
+  const [jobs, setJobs] = useState<JobAgent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [turningOn, setTurningOn] = useState(false);
+  const [live, setLive] = useState(true);
+
+  const load = useCallback(async (pull = false) => {
+    if (pull) setRefreshing(true);
+    try {
+      const [st, js] = await Promise.all([SkoFyApi.agent.getSettings(), SkoFyApi.agent.jobs()]);
+      setSettings(st);
+      setJobs(js);
+      setFailed(false);
+      syncAgentBoard(js).catch(() => {});
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Fresh on every visit, and every 30 s while it's on screen: the agent
+  // decides in the background.
+  useFocusEffect(useCallback(() => {
+    load();
+    liveBoardOn().then(setLive).catch(() => {});
+    const timer = setInterval(() => load(), 30_000);
+    return () => clearInterval(timer);
+  }, [load]));
+
+  const working = jobs.filter((j) => ['WATCHING', 'WEIGHING', 'RECHECKING'].includes(j.state)).length;
+  const picks = jobs.filter((j) => j.state === 'PICKED').length;
+  const needs = jobs.filter((j) => j.state === 'NEEDS_YOU').length;
+  const activeJobs = jobs.filter((j) => j.state !== 'OFF').length;
+
+  const mood: OrbMood = !settings?.enabled ? 'off' : picks || needs ? 'ready' : working ? 'working' : 'idle';
+  const status = !settings?.enabled
+    ? 'Off. Turn it on and it watches your applicants for you.'
+    : [working && `Working on ${working} job${working === 1 ? '' : 's'}`,
+       picks && `${picks} pick${picks === 1 ? '' : 's'} ready`,
+       needs && `${needs} need${needs === 1 ? 's' : ''} you`].filter(Boolean).join(' · ')
+      || 'Ready. It starts the moment you post a job.';
+
+  const draft = useAgentDraft({
+    settings: settings ?? { enabled: false, wishes: null, min_rating: null, patience: 'BALANCED', by_profession: {} },
+    openJobs: activeJobs,
+    onSaved: (kept) => { setSettings(kept); load(); },
+    onMessage: (kind, title, message) => appAlert.show(kind, title, message, undefined, 3500),
+  });
+
+  const turnOn = async () => {
+    if (!settings) return;
+    setTurningOn(true);
+    try {
+      const kept = await SkoFyApi.agent.updateSettings({ ...settings, enabled: true });
+      setSettings(kept);
+      appAlert.show('success', 'Your agent is on', "It's looking at your open jobs now. You'll get a notification when it has a pick.",
+        undefined, 3500);
+      load();
+    } catch (err: any) {
+      appAlert.show('error', 'Not turned on', err?.message ?? 'Please try again.');
+    } finally {
+      setTurningOn(false);
+    }
+  };
+
+  const replaceJob = (next: JobAgent) => setJobs((all) => all.map((j) => (j.job_id === next.job_id ? next : j)));
+  const sorted = useMemo(() => {
+    // What needs the customer first, then what it's working on, then the rest.
+    const rank = (j: JobAgent) => (j.state === 'PICKED' || j.state === 'NEEDS_YOU' ? 0
+      : ['WATCHING', 'WEIGHING', 'RECHECKING'].includes(j.state) ? 1 : 2);
+    return [...jobs].sort((a, b) => rank(a) - rank(b));
+  }, [jobs]);
+
+  return (
+    <View style={s.container}>
+      <View style={[s.header, { paddingTop: Platform.OS === 'ios' ? insets.top + 8 : 40 }]}>
+        <TouchableOpacity style={s.back} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back">
+          <ChevronLeft size={24} color="#111827" />
+        </TouchableOpacity>
+        <ThemedText style={s.headerTitle}>Hiring agent</ThemedText>
+        <View style={s.back} />
+      </View>
+
+      {loading ? (
+        <View style={s.center}><ActivityIndicator size="large" color="#FFCE48" /></View>
+      ) : failed && !settings ? (
+        <View style={s.center}>
+          <ThemedText style={s.muted}>We couldn&apos;t load your agent. Check your connection.</ThemedText>
+          <TouchableOpacity style={s.retry} onPress={() => { setLoading(true); load(); }}>
+            <ThemedText style={s.retryText}>Try again</ThemedText>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.body, { paddingBottom: 140 + insets.bottom }]}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor="#FFCE48" colors={['#FFCE48']} />}>
+
+          <Animated.View entering={FadeInDown} style={s.hero}>
+            <View style={s.heroRow}>
+              <AgentOrb size={64} mood={mood} />
+              <View style={{ flex: 1 }}>
+                <ThemedText style={s.heroKicker}>AI · works for you</ThemedText>
+                <ThemedText style={s.heroTitle}>Your hiring agent</ThemedText>
+              </View>
+            </View>
+            <ThemedText style={s.heroStatus}>{status}</ThemedText>
+            {!settings?.enabled && (
+              <TouchableOpacity style={s.heroCta} onPress={turnOn} disabled={turningOn} accessibilityRole="button">
+                {turningOn ? <ActivityIndicator color="#111827" /> : (
+                  <><Sparkles size={16} color="#111827" /><ThemedText style={s.heroCtaText}>Turn on</ThemedText></>
+                )}
+              </TouchableOpacity>
+            )}
+            <View style={s.trust}>
+              <Trust icon={<Timer size={14} color="#FFCE48" />} text="Weighs applicants as they arrive" />
+              <Trust icon={<Hand size={14} color="#FFCE48" />} text="You hire with one tap" />
+              <Trust icon={<ShieldCheck size={14} color="#FFCE48" />} text="Never pays on its own" />
+            </View>
+          </Animated.View>
+
+          <View style={s.tabs} accessibilityRole="tablist">
+            {(['jobs', 'settings'] as Tab[]).map((t) => (
+              <TouchableOpacity key={t} style={[s.tab, tab === t && s.tabOn]} onPress={() => setTab(t)}
+                accessibilityRole="tab" accessibilityState={{ selected: tab === t }}>
+                <ThemedText style={[s.tabText, tab === t && s.tabTextOn]}>
+                  {t === 'jobs' ? `Your jobs${jobs.length ? ` (${jobs.length})` : ''}` : 'How it chooses'}
+                </ThemedText>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {tab === 'jobs' ? (
+            jobs.length === 0 ? (
+              <Animated.View entering={FadeIn} style={s.empty}>
+                <AgentOrb size={48} mood="idle" />
+                <ThemedText style={s.emptyTitle}>No open jobs right now</ThemedText>
+                <ThemedText style={s.emptyText}>
+                  Post a job and your agent starts watching for applicants. You&apos;ll see each job here, live.
+                </ThemedText>
+              </Animated.View>
+            ) : (
+              sorted.map((j, i) => (
+                <AgentJobCard key={j.job_id} agent={j} index={i} defaultPatience={settings?.patience ?? 'BALANCED'}
+                  onChanged={replaceJob}
+                  onError={(m) => appAlert.show('error', 'Not changed', m)} />
+              ))
+            )
+          ) : (
+            <>
+              <AgentSettingsForm d={draft} />
+              {Platform.OS === 'android' && (
+                <View style={s.liveRow}>
+                  <BellRing size={18} color="#6B7280" />
+                  <View style={{ flex: 1 }}>
+                    <ThemedText style={s.liveTitle}>Live status in notifications</ThemedText>
+                    <ThemedText style={s.muted}>A quiet, always-current line per job. Picks still alert you.</ThemedText>
+                  </View>
+                  <Switch value={live} onValueChange={(v) => { setLive(v); setLiveBoard(v).catch(() => {}); }}
+                    trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
+                    accessibilityLabel="Live status in notifications" />
+                </View>
+              )}
+            </>
+          )}
+        </ScrollView>
+      )}
+
+      <View style={[s.saveDock, { bottom: 16 + insets.bottom }]} pointerEvents="box-none">
+        <AgentSaveBar d={draft} />
+      </View>
+      {appAlert.element}
+    </View>
+  );
+}
+
+function Trust({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return (
+    <View style={s.trustItem}>
+      {icon}
+      <ThemedText style={s.trustText} numberOfLines={2}>{text}</ThemedText>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F5F6F8' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
+  back: { width: 40, height: 40, justifyContent: 'center' },
+  headerTitle: { fontSize: 18, lineHeight: 24, fontFamily: Fonts.poppinsBold, color: '#111827' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
+  muted: { fontSize: 12.5, lineHeight: 18, fontFamily: Fonts.poppins, color: '#6B7280' },
+  retry: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 12, backgroundColor: '#FFCE48' },
+  retryText: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
+  body: { paddingHorizontal: 16, gap: 14 },
+  hero: { backgroundColor: '#111827', borderRadius: 26, padding: 18, gap: 14, overflow: 'hidden' },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  heroKicker: { fontSize: 11, lineHeight: 15, fontFamily: Fonts.poppinsSemiBold, color: '#FFCE48', letterSpacing: 0.8, textTransform: 'uppercase' },
+  heroTitle: { fontSize: 20, lineHeight: 27, fontFamily: Fonts.poppinsBold, color: '#fff' },
+  heroStatus: { fontSize: 14, lineHeight: 20, fontFamily: Fonts.poppinsMedium, color: '#E5E7EB' },
+  heroCta: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46,
+    borderRadius: 14, backgroundColor: '#FFCE48',
+  },
+  heroCtaText: { fontSize: 15, lineHeight: 20, fontFamily: Fonts.poppinsBold, color: '#111827' },
+  trust: { flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: '#1F2937', paddingTop: 12 },
+  trustItem: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  trustText: { flex: 1, fontSize: 11, lineHeight: 15, fontFamily: Fonts.poppins, color: '#9CA3AF' },
+  tabs: { flexDirection: 'row', backgroundColor: '#E9EAEE', borderRadius: 14, padding: 4, gap: 4 },
+  tab: { flex: 1, minHeight: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  tabOn: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  tabText: { fontSize: 13.5, lineHeight: 18, fontFamily: Fonts.poppinsMedium, color: '#6B7280' },
+  tabTextOn: { fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 32, paddingHorizontal: 20 },
+  emptyTitle: { fontSize: 15, lineHeight: 21, fontFamily: Fonts.poppinsSemiBold, color: '#111827', marginTop: 6 },
+  emptyText: { fontSize: 13, lineHeight: 19, fontFamily: Fonts.poppins, color: '#6B7280', textAlign: 'center' },
+  liveRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18, padding: 14, marginTop: 4,
+  },
+  liveTitle: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
+  saveDock: { position: 'absolute', left: 16, right: 16 },
+});

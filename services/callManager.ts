@@ -12,6 +12,7 @@ import { RTCAudioSession } from '@livekit/react-native-webrtc';
 import { SkoFyApi, TokenStore, getFreshAccessToken } from './api';
 import { AppLock } from './appLock';
 import { stopAppConfigSocket } from './app-config-socket';
+import { applyAgentStatus, entryFromPush } from './agentBoard';
 import { openJobScreen } from './jobScreens';
 import { isScreenInFront, openScreen } from './openScreens';
 
@@ -827,6 +828,15 @@ function handleNotifeeEvent(type: EventType, detail: any) {
     return;
   }
 
+  // The hiring agent's live notification (services/agentBoard.ts): its
+  // "Agent" button opens the agent screen; the rest open that job's applicants.
+  const agentJobId = detail.notification?.data?.agentJobId as string | undefined;
+  if (agentJobId && (type === EventType.PRESS || type === EventType.ACTION_PRESS)) {
+    if (detail.pressAction?.id === 'agent-hub') safeNavigate(() => router.push('/agent' as any));
+    else openJobUpdate(agentJobId, '/applicants');
+    return;   // stays: it's the job's live line, replaced when the status changes
+  }
+
   // Keyed on its route: one with no job (an empty id) used to be a dead tap.
   const jobUpdateJobId = detail.notification?.data?.jobUpdateJobId as string | undefined;
   const jobUpdateRoute = detail.notification?.data?.jobUpdateRoute as string | undefined;
@@ -1534,6 +1544,18 @@ export function registerBackgroundHandler() {
       );
       return;
     }
+    // The hiring agent (services/agentBoard.ts). Android: its live board —
+    // quiet status updates, and a pick or "needs you" alerting on that job's
+    // own line. iOS: the OS already showed the alert; quiet updates aren't sent.
+    if (remoteMessage.data?.type === 'agent_status' || remoteMessage.data?.type === 'agent_suggestion') {
+      const entry = entryFromPush(remoteMessage.data as Record<string, any>);
+      if (entry && Platform.OS === 'android') {
+        const alert = remoteMessage.data.type === 'agent_suggestion';
+        await applyAgentStatus(entry, alert, alert ? (remoteMessage.data.body as string) : undefined);
+        return;
+      }
+      if (remoteMessage.data.type === 'agent_status') return;
+    }
     if (remoteMessage.data?.type === 'new_applicant' || remoteMessage.data?.type === 'agent_suggestion') {
       await showJobUpdateNotification(
         remoteMessage.data.job_id as string,
@@ -1743,6 +1765,18 @@ export function initCallManager() {
         '/applicants',
       );
       return;
+    }
+    // The hiring agent (services/agentBoard.ts). Android: its live board —
+    // quiet status updates, and a pick or "needs you" alerting on that job's
+    // own line. iOS: the OS already showed the alert; quiet updates aren't sent.
+    if (remoteMessage.data?.type === 'agent_status' || remoteMessage.data?.type === 'agent_suggestion') {
+      const entry = entryFromPush(remoteMessage.data as Record<string, any>);
+      if (entry && Platform.OS === 'android') {
+        const alert = remoteMessage.data.type === 'agent_suggestion';
+        await applyAgentStatus(entry, alert, alert ? (remoteMessage.data.body as string) : undefined);
+        return;
+      }
+      if (remoteMessage.data.type === 'agent_status') return;
     }
     if (remoteMessage.data?.type === 'new_applicant' || remoteMessage.data?.type === 'agent_suggestion') {
       await showJobUpdateNotification(

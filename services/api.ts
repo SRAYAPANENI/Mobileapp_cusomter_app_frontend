@@ -731,6 +731,30 @@ export interface AgentSuggestion {
   created_at: string;
 }
 
+/** What the hiring agent is doing on one job (docs/AI_CUSTOMER_AGENT_DESIGN.md §12). */
+export type JobAgentState =
+  | 'OFF' | 'PAUSED' | 'WATCHING' | 'WEIGHING' | 'RECHECKING' | 'PICKED' | 'NEEDS_YOU' | 'DONE';
+
+export interface JobAgent {
+  job_id: string;
+  title: string;
+  profession: string | null;
+  state: JobAgentState;
+  /** One line in the customer's words; times are the app's to show. */
+  headline: string;
+  started_at: string;
+  /** It decides by then at the latest; null when it isn't working on it. */
+  deadline: string | null;
+  applicants: number;
+  still_deciding: number;
+  /** What applies to this job: its own, else the customer's. */
+  patience: AgentPatience;
+  own_patience: AgentPatience | null;
+  paused: boolean;
+  pick_application_id: string | null;
+  reason: string | null;
+}
+
 /** Several skills charged by time, nearby (price_guide several_skills_guide). */
 export interface SeveralSkillsGuide extends PriceRange { unit: 'HOUR' | 'DAY' | 'NIGHT'; providers: number; sets_price: string | null }
 
@@ -1068,6 +1092,15 @@ export const SkoFyApi = {
     /** "Not this one": never suggested again on this job. */
     dismissSuggestion: async (jobId: string): Promise<{ message: string }> =>
       request(`/jobs/${jobId}/agent-suggestion/dismiss`, { method: 'POST' }),
+
+    /** What it's doing on each job still taking applicants, newest first. */
+    jobs: async (): Promise<JobAgent[]> => request('/customers/me/agent/jobs'),
+
+    job: async (jobId: string): Promise<JobAgent> => request(`/jobs/${jobId}/agent`),
+
+    /** Pause it on one job, or give one job its own patience (null: theirs). */
+    setJob: async (jobId: string, controls: { paused: boolean; patience: AgentPatience | null }): Promise<JobAgent> =>
+      request(`/jobs/${jobId}/agent`, { method: 'PUT', body: JSON.stringify(controls) }),
   },
 
   customers: {

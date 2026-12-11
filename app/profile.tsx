@@ -42,6 +42,7 @@ import {
   MessageSquare,
   Phone,
   Settings,
+  Sparkles,
   UserPen,
   ShieldCheck,
   Star,
@@ -829,6 +830,21 @@ export default function ProfileScreen() {
                 <View style={styles.settingInfo}>
                   <Gift size={20} color="#6B7280" />
                   <ThemedText style={styles.settingLabel}>Credits & account</ThemedText>
+                </View>
+                <ChevronRight size={20} color="#D1D5DB" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.settingItem, { borderBottomWidth: 1, borderBottomColor: '#F3F4F6' }]}
+                onPress={() => {
+                  setIsSettingsOpen(false);
+                  router.push('/agent' as any);
+                }}
+                accessibilityLabel="Hiring agent"
+              >
+                <View style={styles.settingInfo}>
+                  <Sparkles size={20} color="#6B7280" />
+                  <ThemedText style={styles.settingLabel}>Hiring agent</ThemedText>
                 </View>
                 <ChevronRight size={20} color="#D1D5DB" />
               </TouchableOpacity>
