@@ -3,7 +3,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentPatience, AgentProfessionMode, AgentSettings, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
-import { Check, RefreshCw } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp, Hand, RefreshCw, Zap } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
@@ -18,8 +18,9 @@ const RATINGS: { value: number | null; label: string }[] = [
 ];
 const PATIENCES: AgentPatience[] = ['FAST', 'BALANCED', 'BEST'];
 const MODES: { value: AgentProfessionMode; label: string }[] = [
-  { value: 'OFF', label: 'Off' }, { value: 'SUGGEST', label: 'Suggest' }, { value: 'HIRE', label: 'Hands-off' },
+  { value: 'OFF', label: 'Off' }, { value: 'SUGGEST', label: 'Suggest' }, { value: 'HIRE', label: 'Book for me' },
 ];
+type MainMode = 'SUGGEST' | 'HIRE';
 
 interface DraftProps {
   settings: AgentSettings;
@@ -29,16 +30,20 @@ interface DraftProps {
   onMessage: (kind: 'success' | 'error' | 'info', title: string, message: string) => void;
 }
 
-type Draft = Pick<AgentSettings, 'enabled' | 'wishes' | 'min_rating' | 'patience' | 'by_profession'>;
+type Draft = Pick<AgentSettings, 'enabled' | 'wishes' | 'min_rating' | 'patience' | 'by_profession'> & { default_mode: MainMode };
 
 const draftOf = (s: AgentSettings): Draft => ({
   enabled: s.enabled, wishes: s.wishes ?? '', min_rating: s.min_rating, patience: s.patience ?? 'BALANCED',
-  by_profession: s.by_profession ?? {},
+  by_profession: s.by_profession ?? {}, default_mode: s.default_mode ?? 'SUGGEST',
 });
 
 const same = (a: Draft, b: Draft) => a.enabled === b.enabled && (a.wishes ?? '').trim() === (b.wishes ?? '').trim()
-  && a.min_rating === b.min_rating && a.patience === b.patience
+  && a.min_rating === b.min_rating && a.patience === b.patience && a.default_mode === b.default_mode
   && JSON.stringify(a.by_profession) === JSON.stringify(b.by_profession);
+
+/** Whether it books anywhere: the main choice, or a kind of job set to. */
+export const booksAnywhere = (d: Pick<Draft, 'default_mode' | 'by_profession'>) =>
+  d.default_mode === 'HIRE' || Object.values(d.by_profession).includes('HIRE');
 
 export type AgentDraft = ReturnType<typeof useAgentDraft>;
 
@@ -83,29 +88,42 @@ export function useAgentDraft({ settings, openJobs, onSaved, onMessage }: DraftP
   return { settings, openJobs, draft, set, dirty, saving, refusal, undo, save, wishesChanged, notify: onMessage };
 }
 
-// How the agent chooses, for every job (each job can also have its own
-// patience, or be paused, from its card).
-export function AgentSettingsForm({ d, handsOffAvailable = false, bookSlot }: {
+// How the agent chooses (docs/AI_CUSTOMER_AGENT_DESIGN.md §13): on or off;
+// one main choice — suggest, or book for me — for every kind of job; its
+// limits right under it; then how it weighs people; then, folded away, the
+// kinds of job set differently. Each job can also be paused or given its own
+// patience and limit, from its card.
+export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot }: {
   d: AgentDraft; handsOffAvailable?: boolean;
-  /** "Let it book for me" and its limits, right under the main switch. */
-  bookSlot?: React.ReactNode;
+  /** The spending limits, shown under the main choice while it books anywhere. */
+  limitsSlot?: React.ReactNode;
 }) {
   const { draft, set, saving, refusal, settings } = d;
   const professions = settings.professions ?? [];
+  const [showKinds, setShowKinds] = useState(false);
+  const modeOf = (name: string): AgentProfessionMode => draft.by_profession[name] ?? draft.default_mode;
+  const different = professions.filter((p) => draft.by_profession[p] && draft.by_profession[p] !== draft.default_mode).length;
 
   const choosePatience = (value: AgentPatience) => {
     Haptics.selectionAsync().catch(() => {});
     // "Best match" also asks for 4.5★ and up, unless a bar is already chosen.
     set(value === 'BEST' && draft.min_rating == null ? { patience: value, min_rating: 4.5 } : { patience: value });
   };
-  const toggleProfession = (name: string, on: boolean) => setMode(name, on ? 'SUGGEST' : 'OFF');
+  const chooseMain = (mode: MainMode) => {
+    if (mode === draft.default_mode) return;
+    Haptics.selectionAsync().catch(() => {});
+    // Kinds of job set the same as the new main choice just follow it now.
+    const next = Object.fromEntries(Object.entries(draft.by_profession).filter(([, m]) => m !== mode));
+    set({ default_mode: mode, by_profession: next });
+  };
   const setMode = (name: string, mode: AgentProfessionMode) => {
     Haptics.selectionAsync().catch(() => {});
     const next = { ...draft.by_profession };
-    // Suggest is the default: not kept.
-    if (mode === 'SUGGEST') delete next[name]; else next[name] = mode;
+    // The same as the main choice: it just follows it.
+    if (mode === draft.default_mode) delete next[name]; else next[name] = mode;
     set({ by_profession: next });
   };
+  const modes = handsOffAvailable ? MODES : MODES.filter((m) => m.value !== 'HIRE');
 
   return (
     <View style={s.wrap}>
@@ -113,18 +131,31 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, bookSlot }: {
         <View style={s.switchRow}>
           <View style={{ flex: 1 }}>
             <ThemedText style={s.cardTitle}>Your hiring agent</ThemedText>
-            <ThemedText style={s.muted}>
-              {handsOffAvailable
-                ? 'It suggests whom to hire — or, for kinds of job you set to Hands-off, books them within your limits.'
-                : 'It suggests whom to hire. It never hires or pays without your tap.'}
-            </ThemedText>
+            <ThemedText style={s.muted}>Weighs applicants as they arrive and finds the right one for each job.</ThemedText>
           </View>
           <Switch value={draft.enabled} onValueChange={(v) => set({ enabled: v })} disabled={saving}
-            trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Suggest whom to hire" />
+            trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Your hiring agent" />
         </View>
       </View>
 
-      {bookSlot}
+      {draft.enabled && handsOffAvailable && (
+        <>
+          <ThemedText style={s.section}>What should it do?</ThemedText>
+          <View style={s.card} accessibilityRole="radiogroup">
+            <MainChoice on={draft.default_mode === 'SUGGEST'} disabled={saving} onPress={() => chooseMain('SUGGEST')}
+              icon={<Hand size={18} color="#111827" />} title="Suggest"
+              text="It picks the best applicant and tells you why. You tap Hire." />
+            <MainChoice on={draft.default_mode === 'HIRE'} disabled={saving} onPress={() => chooseMain('HIRE')} divider
+              icon={<Zap size={18} color="#111827" />} title="Book for me"
+              text="It hires the best applicant and pays from your saved card — never past your limits. You can undo it." />
+          </View>
+          <ThemedText style={s.hint}>For every kind of job. You can set some differently at the bottom.</ThemedText>
+          {booksAnywhere(draft) && limitsSlot}
+        </>
+      )}
+      {draft.enabled && !handsOffAvailable && (
+        <ThemedText style={s.hint}>It suggests whom to hire. It never hires or pays without your tap.</ThemedText>
+      )}
 
       <ThemedText style={s.section}>How patient should it be?</ThemedText>
       <View style={s.card}>
@@ -171,50 +202,70 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, bookSlot }: {
       </View>
       <ThemedText style={s.hint}>New providers without reviews are still considered.</ThemedText>
 
-      {professions.length > 0 && (
-        <>
-          <ThemedText style={s.section}>Use it for</ThemedText>
-          <View style={s.card}>
-            {professions.map((name, i) => {
-              const mode: AgentProfessionMode = draft.by_profession[name] ?? 'SUGGEST';
-              if (!handsOffAvailable) {
+      {draft.enabled && professions.length > 0 && (
+        <View style={[s.card, { marginTop: 10 }]}>
+          <TouchableOpacity style={s.switchRow} onPress={() => setShowKinds((v) => !v)} accessibilityRole="button"
+            accessibilityState={{ expanded: showKinds }}>
+            <View style={{ flex: 1 }}>
+              <ThemedText style={s.cardTitle}>Different for some kinds of job</ThemedText>
+              <ThemedText style={s.muted}>
+                {different ? `${different} set differently` : 'All follow your choice above'}
+              </ThemedText>
+            </View>
+            {showKinds ? <ChevronUp size={18} color="#6B7280" /> : <ChevronDown size={18} color="#6B7280" />}
+          </TouchableOpacity>
+          {showKinds && (
+            <>
+              <ThemedText style={[s.hint, s.kindsHint]}>
+                The kinds of job you’ve posted. Any other kind follows your choice above. Off: you choose yourself.
+              </ThemedText>
+              {professions.map((name) => {
+                const mode = modeOf(name);
+                const own = !!draft.by_profession[name];
                 return (
-                  <View key={name} style={[s.switchRow, i > 0 && s.divider]}>
-                    <ThemedText style={s.profession} numberOfLines={1}>{name}</ThemedText>
-                    <Switch value={mode !== 'OFF'} onValueChange={(v) => toggleProfession(name, v)}
-                      disabled={saving || !draft.enabled} trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
-                      accessibilityLabel={`Use the agent for ${name}`} />
+                  <View key={name} style={[s.modeRow, s.divider]}>
+                    <View style={s.kindHead}>
+                      <ThemedText style={s.profession} numberOfLines={1}>{name}</ThemedText>
+                      {own && <ThemedText style={s.differs}>Different</ThemedText>}
+                    </View>
+                    <View style={s.segment} accessibilityRole="radiogroup" accessibilityLabel={`The agent for ${name}`}>
+                      {modes.map((m) => {
+                        const on = mode === m.value;
+                        return (
+                          <TouchableOpacity key={m.value} style={[s.seg, on && s.segOn, on && m.value === 'HIRE' && s.segHire]}
+                            disabled={saving} onPress={() => !on && setMode(name, m.value)}
+                            accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${name}: ${m.label}`}>
+                            <ThemedText style={[s.segText, on && s.segTextOn]} numberOfLines={1}>{m.label}</ThemedText>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                   </View>
                 );
-              }
-              return (
-                <View key={name} style={[s.modeRow, i > 0 && s.divider]}>
-                  <ThemedText style={s.profession} numberOfLines={1}>{name}</ThemedText>
-                  <View style={s.segment} accessibilityRole="radiogroup" accessibilityLabel={`The agent for ${name}`}>
-                    {MODES.map((m) => {
-                      const on = mode === m.value;
-                      return (
-                        <TouchableOpacity key={m.value} style={[s.seg, on && s.segOn, on && m.value === 'HIRE' && s.segHire]}
-                          disabled={saving || !draft.enabled} onPress={() => !on && setMode(name, m.value)}
-                          accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${name}: ${m.label}`}>
-                          <ThemedText style={[s.segText, on && s.segTextOn]} numberOfLines={1}>{m.label}</ThemedText>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-          <ThemedText style={s.hint}>
-            {handsOffAvailable
-              ? 'Off: you choose yourself. Suggest: it picks, you tap Hire. Hands-off: it books and pays within your limits, with an undo window.'
-              : 'Turned off: you choose yourself for that kind of job.'}
-          </ThemedText>
-        </>
+              })}
+            </>
+          )}
+        </View>
       )}
-
     </View>
+  );
+}
+
+function MainChoice({ on, title, text, icon, onPress, disabled, divider }: {
+  on: boolean; title: string; text: string; icon: React.ReactNode; onPress: () => void; disabled?: boolean; divider?: boolean;
+}) {
+  return (
+    <TouchableOpacity style={[s.preset, divider && s.divider]} onPress={onPress} disabled={disabled}
+      accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${title}. ${text}`}>
+      <View style={[s.radio, on && s.radioOn]}>{on && <View style={s.radioDot} />}</View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={s.choiceHead}>
+          {icon}
+          <ThemedText style={s.presetTitle}>{title}</ThemedText>
+        </View>
+        <ThemedText style={s.muted}>{text}</ThemedText>
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -297,6 +348,13 @@ const s = StyleSheet.create({
   chipOn: { borderColor: '#111827', backgroundColor: '#FEF3C7' },
   chipText: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   profession: { flex: 1, fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppins, color: '#111827' },
+  choiceHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  kindsHint: { marginLeft: 0, paddingBottom: 10 },
+  kindHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  differs: {
+    fontSize: 10.5, lineHeight: 14, fontFamily: Fonts.poppinsSemiBold, color: '#92400E', backgroundColor: '#FEF3C7',
+    paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, overflow: 'hidden',
+  },
   modeRow: { paddingVertical: 12, gap: 8 },
   segment: { flexDirection: 'row', backgroundColor: '#F3F4F6', borderRadius: 12, padding: 3, gap: 3 },
   seg: { flex: 1, minHeight: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },

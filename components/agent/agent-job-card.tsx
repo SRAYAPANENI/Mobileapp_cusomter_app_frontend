@@ -63,7 +63,7 @@ export function AgentJobCard({ agent, index = 0, defaultPatience, onChanged, onE
           <View style={s.handsOff}>
             <Zap size={13} color="#92400E" />
             <ThemedText style={s.handsOffText} numberOfLines={1}>
-              Hands-off · books it for you
+              Books this one for you
             </ThemedText>
           </View>
         )}

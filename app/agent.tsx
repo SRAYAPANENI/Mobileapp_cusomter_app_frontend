@@ -2,8 +2,7 @@ import { useAppAlert } from '@/components/app-alert';
 import { AgentJobCard } from '@/components/agent/agent-job-card';
 import { AgentOrb, OrbMood } from '@/components/agent/agent-orb';
 import { AgentAutonomyForm, useAutonomyDraft } from '@/components/agent/agent-autonomy-form';
-import { AgentHandsOffCard } from '@/components/agent/agent-hands-off-card';
-import { AgentSaveBar, AgentSettingsForm, useAgentDraft } from '@/components/agent/agent-settings-form';
+import { AgentSaveBar, AgentSettingsForm, booksAnywhere, useAgentDraft } from '@/components/agent/agent-settings-form';
 import { money, useAutonomy } from '@/components/agent/use-autonomy';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
@@ -58,7 +57,9 @@ export default function AgentScreen() {
   const { autonomy, refresh: refreshAutonomy } = useAutonomy();
   const autonomyDraft = useAutonomyDraft(autonomy);
   const handsOffAvailable = !!autonomy?.available;
-  const handsOff = Object.values(settings?.by_profession ?? {}).filter((m) => m === 'HIRE').length;
+  // It books somewhere: the main choice, or some kind of job set to.
+  const handsOff = settings?.enabled && (settings.default_mode === 'HIRE'
+    || Object.values(settings.by_profession ?? {}).includes('HIRE')) ? 1 : 0;
 
   useFocusEffect(useCallback(() => {
     load();
@@ -199,13 +200,7 @@ export default function AgentScreen() {
           ) : (
             <>
               <AgentSettingsForm d={draft} handsOffAvailable={handsOffAvailable}
-                bookSlot={handsOffAvailable && draft.draft.enabled ? (
-                  <>
-                    <AgentHandsOffCard d={draft} />
-                    <AgentAutonomyForm a={autonomyDraft} disabled={draft.saving}
-                      handsOff={Object.values(draft.draft.by_profession).filter((m) => m === 'HIRE').length} />
-                  </>
-                ) : null} />
+                limitsSlot={<AgentAutonomyForm a={autonomyDraft} disabled={draft.saving} handsOff={booksAnywhere(draft.draft) ? 1 : 0} />} />
               {Platform.OS === 'android' && (
                 <View style={s.liveRow}>
                   <BellRing size={18} color="#6B7280" />

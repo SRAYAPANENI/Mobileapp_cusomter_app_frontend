@@ -722,7 +722,7 @@ export type AgentProfessionMode = 'OFF' | 'SUGGEST' | 'HIRE';
 /** What the agent may do alone (docs/AI_CUSTOMER_AGENT_DESIGN.md §13). Money
  *  arrives as strings (exact decimals); the screen reads them with Number(). */
 export interface AgentAutonomy {
-  /** Off on the server: Hands-off isn't offered yet. */
+  /** Off on the server: Book for me isn't offered yet. */
   available: boolean;
   per_job_limit: string | null;
   monthly_limit: string | null;
@@ -762,9 +762,11 @@ export interface AgentSettings {
   wishes: string | null;
   min_rating: number | null;
   patience: AgentPatience;
-  /** Only professions set apart from the main switch; the rest follow it.
-   *  HIRE ("Hands-off"): hires and pays alone within the limits (AgentAutonomy). */
+  /** Only professions set apart from the main choice; the rest follow it.
+   *  HIRE ("Book for me"): hires and pays alone within the limits (AgentAutonomy). */
   by_profession: Record<string, AgentProfessionMode>;
+  /** The main choice for every kind of job: suggest, or book for me. */
+  default_mode?: 'SUGGEST' | 'HIRE';
   /** Read-only: professions worth offering a setting for (the customer's own first). */
   professions?: string[];
 }
@@ -802,7 +804,7 @@ export interface JobAgent {
   paused: boolean;
   pick_application_id: string | null;
   reason: string | null;
-  /** It hires alone on this job (Hands-off). */
+  /** It hires alone on this job (Book for me). */
   hands_off?: boolean;
   /** This job's code texted to their trusted person; null: their usual. */
   code_to_contact?: boolean | null;

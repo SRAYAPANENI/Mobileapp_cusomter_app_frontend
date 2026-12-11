@@ -17,7 +17,7 @@ interface Props {
 const MAX_LIMIT = 5000;
 const num = (v: string | null | undefined) => (v == null ? null : Number(v));
 
-// One Hands-off job's own spending limit (docs/AI_CUSTOMER_AGENT_DESIGN.md §13).
+// One "Book for me" job's own spending limit (docs/AI_CUSTOMER_AGENT_DESIGN.md §13).
 // Most customers don't know what a job costs, so it offers a figure — from what
 // jobs like it cost nearby — that they take with one tap or change. Without
 // one, their default per job applies; the monthly limit always caps it.

@@ -86,7 +86,7 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
 }
 
 /** What it may do alone: limits, undo, quotes, someone at home. Shown under
- *  "Let it book for me" whenever Hands-off is available. */
+ *  the main choice while "Book for me" is in use anywhere. */
 export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft; handsOff: number; disabled?: boolean }) {
   const { autonomy, draft, set, error } = a;
   if (!autonomy?.available || !draft) return null;
@@ -99,6 +99,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
 
   return (
     <View style={s.wrap}>
+      <ThemedText style={s.section}>Your limits for Book for me</ThemedText>
       <View style={s.card}>
         <View style={s.head}>
           <Wallet size={18} color="#111827" />
