@@ -133,7 +133,7 @@ function PulseRing({ progress, size, color }: { progress: SharedValue<number>; s
     opacity: (1 - progress.value) * 0.9,
     transform: [{ scale: 1 + progress.value * 0.7 }],
   }));
-  return <Animated.View style={[s.ring, { width: size, height: size, borderRadius: size * 0.3, backgroundColor: color }, style]} />;
+  return <Animated.View style={[s.ring, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }, style]} />;
 }
 
 const s = StyleSheet.create({

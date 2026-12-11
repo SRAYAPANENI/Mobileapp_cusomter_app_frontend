@@ -147,7 +147,7 @@ export function AgentSettingsForm({ d, handsOffAvailable = false }: { d: AgentDr
           <ThemedText style={[s.hint, refusal && s.error]} numberOfLines={3}>
             {refusal ?? 'About the work, timing, price or how they communicate.'}
           </ThemedText>
-          <ThemedText style={s.hint}>{(draft.wishes ?? '').length}/{MAX_WISHES}</ThemedText>
+          <ThemedText style={[s.hint, s.counter]} numberOfLines={1}>{(draft.wishes ?? '').length}/{MAX_WISHES}</ThemedText>
         </View>
       </View>
 
@@ -283,6 +283,7 @@ const s = StyleSheet.create({
   },
   inputError: { borderColor: '#DC2626' },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 8 },
+  counter: { flexShrink: 0 },
   hint: { fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppins, color: '#9CA3AF', flexShrink: 1, marginLeft: 4 },
   error: { color: '#DC2626' },
   chips: { flexDirection: 'row', gap: 8 },

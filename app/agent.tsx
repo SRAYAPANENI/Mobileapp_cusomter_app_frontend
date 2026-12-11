@@ -151,7 +151,7 @@ export default function AgentScreen() {
               </TouchableOpacity>
             )}
             <View style={s.trust}>
-              <Trust icon={<Timer size={14} color="#FFCE48" />} text="Weighs applicants as they arrive" />
+              <Trust icon={<Timer size={14} color="#FFCE48" />} text="Weighs each applicant" />
               {handsOff > 0 && autonomy?.per_job_limit && autonomy?.monthly_limit ? (
                 <>
                   <Trust icon={<Hand size={14} color="#FFCE48" />}
