@@ -303,6 +303,23 @@ export default function ProfileScreen() {
   // The latest pasted link being read: an older one finishing late is dropped.
   const linkReadRef = useRef(0);
 
+  // However the add-address sheet closes (saved, Cancel, back), it opens
+  // fresh next time: no old text, suggestions or error, and a search still
+  // on its way can't land after it's closed.
+  const closeAddAddress = () => {
+    setIsAddAddressOpen(false);
+    setNewAddressType('');
+    setNewAddressValue('');
+    setNewAddressCoords(null);
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    abortControllerRef.current?.abort();
+    linkReadRef.current += 1;
+    setSuggestions([]);
+    setSearchError(null);
+    setIsSearching(false);
+    setActiveSearchIndex(null);
+  };
+
   const handleSearch = (text: string, index: number | 'new') => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     if (abortControllerRef.current) abortControllerRef.current.abort();
@@ -578,10 +595,7 @@ export default function ProfileScreen() {
         _origType: newAddressType.trim(),
       };
       setUserData(prev => ({ ...prev, addresses: [...prev.addresses, entry] }));
-      setIsAddAddressOpen(false);
-      setNewAddressType('');
-      setNewAddressValue('');
-      setNewAddressCoords(null);
+      closeAddAddress();
       setTimeout(() => showAlert('success', 'Success', 'New address added successfully!'), 500);
     } catch {
       showAlert('error', 'Error', 'Failed to add address. Please try again.');
@@ -1339,12 +1353,7 @@ export default function ProfileScreen() {
         visible={isAddAddressOpen}
         transparent
         animationType="fade"
-        onClose={() => {
-          setIsAddAddressOpen(false);
-          setNewAddressType('');
-          setNewAddressValue('');
-          setNewAddressCoords(null);
-        }}
+        onClose={closeAddAddress}
       >
         <KeyboardAvoidingView
           style={[styles.modalOverlay, { justifyContent: 'center', padding: 20 }]}
@@ -1446,10 +1455,7 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 style={[styles.closeModalButton, { flex: 1, marginTop: 0 }]}
                 onPress={() => {
-                  setIsAddAddressOpen(false);
-                  setNewAddressType('');
-                  setNewAddressValue('');
-                  setNewAddressCoords(null);
+                  closeAddAddress();
                 }}
               >
                 <ThemedText>Cancel</ThemedText>
