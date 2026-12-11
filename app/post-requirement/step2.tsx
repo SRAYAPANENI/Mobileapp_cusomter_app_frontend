@@ -183,14 +183,19 @@ export default function VerifyProblemScreen() {
     [searchQuery, allProfessions, catalogSkills],
   );
 
+  // Closed however it's closed, it opens fresh next time: no old search, list from the top.
+  const closeProfessionPicker = () => {
+    setShowProfessionModal(false);
+    setSearchQuery('');
+  };
+
   // A profession picked — and, if it was found through one skill, that skill with it.
   const chooseProfession = (match: ProfessionMatch) => {
     const only = match.skills.length === 1 ? match.skills[0] : null;
     updateData(only
       ? { profession: match.profession, skills: [only.name], skill_id: only.id, skill_ids: [only.id], aiSkills: [], aiSkillsPending: false }
       : { profession: match.profession, skills: [], skill_id: null, skill_ids: [], aiSkills: [], aiSkillsPending: false });
-    setShowProfessionModal(false);
-    setSearchQuery('');
+    closeProfessionPicker();
   };
 
   const toggleSkill = (skillName: string, skillId?: string) => {
@@ -453,14 +458,14 @@ export default function VerifyProblemScreen() {
       </KeyboardAvoidingView>
 
       {/* Profession Selection Modal */}
-      <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={showProfessionModal} animationType="slide" transparent onClose={() => setShowProfessionModal(false)}>
+      <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={showProfessionModal} animationType="slide" transparent onClose={closeProfessionPicker}>
         <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding" automaticOffset>
           <View onStartShouldSetResponder={() => true}
             style={[styles.modalContent, { paddingBottom: sheetBottomPad }]}>
             <View onLayout={(e) => setSheetTopHeight(Math.ceil(e.nativeEvent.layout.height))}>
             <View style={styles.modalHeader}>
               <ThemedText style={styles.modalTitle}>Select Profession</ThemedText>
-              <TouchableOpacity onPress={() => setShowProfessionModal(false)}>
+              <TouchableOpacity onPress={closeProfessionPicker} accessibilityLabel="Close" hitSlop={8}>
                 <X size={24} color={themeColors.textPrimary} />
               </TouchableOpacity>
             </View>
@@ -480,10 +485,17 @@ export default function VerifyProblemScreen() {
             <FlatList keyboardShouldPersistTaps="handled"
               data={professionMatches}
               keyExtractor={item => item.profession}
-              renderItem={({ item }) => (
+              renderItem={({ item, index }) => (
                 <TouchableOpacity
-                  style={[styles.listItem, rowHeight ? { minHeight: rowHeight } : null]}
-                  onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); if (h > rowHeight) setRowHeight(h); }}
+                  style={styles.listItem}
+                  // The first row's height sizes the list to whole rows. Only
+                  // read, never fed back into the rows' size — that loop made
+                  // them grow a pixel at a time — and ignored under a pixel,
+                  // so rounding can't keep re-rendering it.
+                  onLayout={index === 0 ? (e) => {
+                    const h = e.nativeEvent.layout.height;
+                    setRowHeight((old) => (Math.abs(h - old) > 1 ? h : old));
+                  } : undefined}
                   onPress={() => chooseProfession(item)}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
