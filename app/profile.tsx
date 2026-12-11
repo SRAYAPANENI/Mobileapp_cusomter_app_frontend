@@ -14,6 +14,7 @@ import { looksLikeLink, placeFromLink } from '@/services/location-link';
 import { PasteLocationLink } from '@/components/paste-location-link';
 import { SkoFyApi } from '@/services/api';
 import { clearHomeCache } from '@/services/homeCache';
+import { setAutonomy } from '@/components/agent/use-autonomy';
 import { AppLock } from '@/services/appLock';
 import { signOutDevice } from '@/services/callManager';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
@@ -726,6 +727,7 @@ export default function ProfileScreen() {
   const handleLogout = async () => {
     await signOutDevice();
     await clearHomeCache().catch(() => {});
+    setAutonomy(null);
     router.replace('/login');
   };
 

@@ -57,7 +57,7 @@ export function AgentDock({ jobId, refreshKey, onError }: Props) {
           onPress={() => (off ? router.push({ pathname: '/agent' as any, params: { tab: 'settings' } }) : setOpen(true))}
           accessibilityRole="button"
           accessibilityLabel={off ? 'Set up your hiring agent' : `Hiring agent: ${look.label}. ${agent.headline}`}>
-          <AgentOrb size={40} mood={off ? 'off' : moodOf(agent)} />
+          <AgentOrb size={40} mood={off ? 'off' : moodOf(agent)} onDark />
           <View style={s.text}>
             <View style={s.kickerRow}>
               <ThemedText style={s.kicker}>{off ? 'Hiring agent' : 'Your agent'}</ThemedText>

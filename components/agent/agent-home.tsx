@@ -56,9 +56,12 @@ export function useAgentSummary(): AgentSummary {
 /** Next to the bell: always one tap from the agent. A dot when a pick waits. */
 export function AgentHeaderButton({ summary }: { summary: AgentSummary }) {
   return (
-    <TouchableOpacity onPress={() => router.push('/agent' as any)} style={s.headerBtn} accessibilityRole="button"
-      accessibilityLabel={summary.waitingOnYou ? `Hiring agent: ${summary.waitingOnYou} waiting on you` : 'Hiring agent'}>
-      <AgentOrb size={30} mood={summary.enabled ? summary.mood : 'idle'} />
+    <TouchableOpacity onPress={() => router.push('/agent' as any)} style={s.headerBtn} activeOpacity={0.85}
+      accessibilityRole="button" hitSlop={6}
+      accessibilityLabel={summary.waitingOnYou ? `AI agent: ${summary.waitingOnYou} waiting on you` : 'AI agent'}>
+      <AgentOrb size={26} mood={summary.enabled ? summary.mood : 'idle'} rings={false} />
+      <ThemedText style={s.headerLabel}>AI Agent</ThemedText>
+      {summary.enabled && summary.mood === 'working' && <View style={s.liveDot} />}
       {summary.waitingOnYou > 0 && (
         <View style={s.badge}><ThemedText style={s.badgeText}>{summary.waitingOnYou}</ThemedText></View>
       )}
@@ -110,7 +113,7 @@ export function AgentHomeCard({ summary }: { summary: AgentSummary }) {
       <TouchableOpacity style={s.live} activeOpacity={0.9} onPress={() => router.push('/agent' as any)} accessibilityRole="button"
         accessibilityLabel={`Your hiring agent. ${status}`}>
         <View style={s.liveHead}>
-          <AgentOrb size={38} mood={summary.mood} />
+          <AgentOrb size={38} mood={summary.mood} onDark />
           <View style={{ flex: 1 }}>
             <ThemedText style={s.liveKicker}>Your hiring agent</ThemedText>
             <ThemedText style={s.liveStatus} numberOfLines={1}>{status}</ThemedText>
@@ -121,7 +124,7 @@ export function AgentHomeCard({ summary }: { summary: AgentSummary }) {
           const look = STATE_LOOK[j.state];
           return (
             <View key={j.job_id} style={s.jobRow}>
-              <AgentOrb size={18} mood={moodOf(j)} />
+              <AgentOrb size={18} mood={moodOf(j)} rings={false} onDark />
               <ThemedText style={s.jobTitle} numberOfLines={1}>{j.title}</ThemedText>
               <View style={[s.pill, { backgroundColor: look.tint }]}>
                 <ThemedText style={[s.pillText, { color: look.color }]}>{look.label}</ThemedText>
@@ -135,12 +138,23 @@ export function AgentHomeCard({ summary }: { summary: AgentSummary }) {
 }
 
 const s = StyleSheet.create({
-  headerBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  badge: {
-    position: 'absolute', top: 2, right: 0, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4,
-    backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#fff',
+  // A brand-yellow pill beside the plain bell: the agent is the one thing
+  // in the header that's meant to catch the eye.
+  headerBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingLeft: 5, paddingRight: 12,
+    borderRadius: 18, backgroundColor: '#FFCE48',
+    shadowColor: '#F59E0B', shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4,
   },
-  badgeText: { fontSize: 9.5, lineHeight: 12, fontFamily: Fonts.poppinsBold, color: '#fff' },
+  headerLabel: { fontSize: 12.5, lineHeight: 16, fontFamily: Fonts.poppinsBold, color: '#111827' },
+  liveDot: {
+    position: 'absolute', top: 4, left: 25, width: 8, height: 8, borderRadius: 4, backgroundColor: '#10B981',
+    borderWidth: 1.5, borderColor: '#FFCE48',
+  },
+  badge: {
+    position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
+    backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#fff',
+  },
+  badgeText: { fontSize: 10, lineHeight: 13, fontFamily: Fonts.poppinsBold, color: '#fff' },
   intro: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginHorizontal: 20, marginTop: 14, padding: 14,
     borderRadius: 20, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A',

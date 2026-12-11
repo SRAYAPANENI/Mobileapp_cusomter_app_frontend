@@ -136,7 +136,7 @@ export default function AgentScreen() {
 
           <Animated.View entering={FadeInDown} style={s.hero}>
             <View style={s.heroRow}>
-              <AgentOrb size={64} mood={mood} />
+              <AgentOrb size={64} mood={mood} onDark />
               <View style={{ flex: 1 }}>
                 <ThemedText style={s.heroKicker}>AI · works for you</ThemedText>
                 <ThemedText style={s.heroTitle}>Your hiring agent</ThemedText>
