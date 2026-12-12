@@ -163,50 +163,56 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot }: 
         <ThemedText style={s.hint}>It suggests whom to hire. It never hires or pays without your tap.</ThemedText>
       )}
 
-      <ThemedText style={s.section}>How patient should it be?</ThemedText>
-      <View style={s.card}>
-        {PATIENCES.map((p, i) => {
-          const on = draft.patience === p;
-          return (
-            <TouchableOpacity key={p} style={[s.preset, i > 0 && s.divider]} onPress={() => choosePatience(p)}
-              disabled={saving} accessibilityRole="radio" accessibilityState={{ selected: on }}>
-              <View style={[s.radio, on && s.radioOn]}>{on && <View style={s.radioDot} />}</View>
-              <View style={{ flex: 1 }}>
-                <ThemedText style={s.presetTitle}>{PATIENCE_LABEL[p]}</ThemedText>
-                <ThemedText style={s.muted}>{PATIENCE_DETAIL[p]}</ThemedText>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <ThemedText style={s.section}>What matters to you</ThemedText>
-      <View style={s.card}>
-        <TextInput style={[s.input, refusal && s.inputError]} multiline value={draft.wishes ?? ''}
-          onChangeText={(t) => set({ wishes: t })} maxLength={MAX_WISHES} editable={!saving}
-          placeholder="e.g. Speed matters more than price. I like people who explain what they're doing."
-          placeholderTextColor="#9CA3AF" textAlignVertical="top" accessibilityLabel="What matters to you" />
-        <View style={s.between}>
-          <ThemedText style={[s.hint, refusal && s.error]} numberOfLines={3}>
-            {refusal ?? 'About the work, timing, price or how they communicate.'}
-          </ThemedText>
-          <ThemedText style={[s.hint, s.counter]} numberOfLines={1}>{(draft.wishes ?? '').length}/{MAX_WISHES}</ThemedText>
+      {/* Off: nothing below does anything, so it isn't shown — what was set is
+          kept and comes back when it's turned on again. */}
+      {draft.enabled && (
+        <>
+        <ThemedText style={s.section}>How patient should it be?</ThemedText>
+        <View style={s.card}>
+          {PATIENCES.map((p, i) => {
+            const on = draft.patience === p;
+            return (
+              <TouchableOpacity key={p} style={[s.preset, i > 0 && s.divider]} onPress={() => choosePatience(p)}
+                disabled={saving} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                <View style={[s.radio, on && s.radioOn]}>{on && <View style={s.radioDot} />}</View>
+                <View style={{ flex: 1 }}>
+                  <ThemedText style={s.presetTitle}>{PATIENCE_LABEL[p]}</ThemedText>
+                  <ThemedText style={s.muted}>{PATIENCE_DETAIL[p]}</ThemedText>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
-      </View>
 
-      <ThemedText style={s.section}>Lowest rating to suggest</ThemedText>
-      <View style={s.chips}>
-        {RATINGS.map((r) => {
-          const on = draft.min_rating === r.value;
-          return (
-            <TouchableOpacity key={r.label} style={[s.chip, on && s.chipOn]} onPress={() => set({ min_rating: r.value })}
-              disabled={saving} accessibilityRole="radio" accessibilityState={{ selected: on }}>
-              <ThemedText style={s.chipText}>{r.label}</ThemedText>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-      <ThemedText style={s.hint}>New providers without reviews are still considered.</ThemedText>
+        <ThemedText style={s.section}>What matters to you</ThemedText>
+        <View style={s.card}>
+          <TextInput style={[s.input, refusal && s.inputError]} multiline value={draft.wishes ?? ''}
+            onChangeText={(t) => set({ wishes: t })} maxLength={MAX_WISHES} editable={!saving}
+            placeholder="e.g. Speed matters more than price. I like people who explain what they're doing."
+            placeholderTextColor="#9CA3AF" textAlignVertical="top" accessibilityLabel="What matters to you" />
+          <View style={s.between}>
+            <ThemedText style={[s.hint, refusal && s.error]} numberOfLines={3}>
+              {refusal ?? 'About the work, timing, price or how they communicate.'}
+            </ThemedText>
+            <ThemedText style={[s.hint, s.counter]} numberOfLines={1}>{(draft.wishes ?? '').length}/{MAX_WISHES}</ThemedText>
+          </View>
+        </View>
+
+        <ThemedText style={s.section}>Lowest rating to suggest</ThemedText>
+        <View style={s.chips}>
+          {RATINGS.map((r) => {
+            const on = draft.min_rating === r.value;
+            return (
+              <TouchableOpacity key={r.label} style={[s.chip, on && s.chipOn]} onPress={() => set({ min_rating: r.value })}
+                disabled={saving} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                <ThemedText style={s.chipText}>{r.label}</ThemedText>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <ThemedText style={s.hint}>New providers without reviews are still considered.</ThemedText>
+        </>
+      )}
 
       {draft.enabled && (
         <View style={[s.card, { marginTop: 10 }]}>
