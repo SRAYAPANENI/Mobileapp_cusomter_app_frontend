@@ -382,7 +382,18 @@ setHealthCheck(async () => {
   }
 });
 
-async function timedFetch(url: string, init: RequestInit, ms = REQUEST_TIMEOUT_MS): Promise<Response> {
+// A read that got no answer is asked once more after a moment before the app
+// says "Can't reach Dodorez": a short drop on the phone's connection, or the
+// server restarting, used to show the banner at once. Only reads: a write
+// that got no answer may still have reached the server, so it's never repeated
+// here. A timeout isn't repeated either — it has already waited long enough.
+const RETRY_READ_AFTER_MS = 2_000;
+
+type Attempt =
+  | { response: Response; down: boolean }
+  | { error: ApiError; timedOut: boolean };
+
+async function attempt(url: string, init: RequestInit, ms: number): Promise<Attempt> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
@@ -395,21 +406,43 @@ async function timedFetch(url: string, init: RequestInit, ms = REQUEST_TIMEOUT_M
     // A tunnel to a local backend (ngrok) answers with its own error when the
     // backend behind it is down or the tunnel is over its limit.
     const tunnelDown = !!response.headers.get('ngrok-error-code');
-    reportReachable(!tunnelDown && (fromApi || !GATEWAY_DOWN.has(response.status)));
-    return response;
+    return { response, down: tunnelDown || (!fromApi && GATEWAY_DOWN.has(response.status)) };
   } catch {
-    // Offline: the phone's fault, not the server's — the banner says offline.
-    if (isOnlineNow()) reportReachable(false);
-    throw {
-      success: false,
-      error_code: controller.signal.aborted ? 'TIMEOUT' : 'NETWORK_ERROR',
-      message: controller.signal.aborted
-        ? 'This is taking too long. Please check your connection and try again.'
-        : "Couldn't reach the server. Please check your connection and try again.",
-    } as ApiError;
+    const timedOut = controller.signal.aborted;
+    return {
+      timedOut,
+      error: {
+        success: false,
+        error_code: timedOut ? 'TIMEOUT' : 'NETWORK_ERROR',
+        message: timedOut
+          ? 'This is taking too long. Please check your connection and try again.'
+          : "Couldn't reach the server. Please check your connection and try again.",
+      } as ApiError,
+    };
   } finally {
     clearTimeout(timer);
   }
+}
+
+function worthRetrying(result: Attempt, init: RequestInit): boolean {
+  const read = !init.method || init.method.toUpperCase() === 'GET';
+  if (!read) return false;
+  return 'response' in result ? result.down : !result.timedOut;
+}
+
+async function timedFetch(url: string, init: RequestInit, ms = REQUEST_TIMEOUT_MS): Promise<Response> {
+  let result = await attempt(url, init, ms);
+  if (worthRetrying(result, init)) {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_READ_AFTER_MS));
+    result = await attempt(url, init, ms);
+  }
+  if ('response' in result) {
+    reportReachable(!result.down);
+    return result.response;
+  }
+  // Offline: the phone's fault, not the server's — the banner says offline.
+  if (isOnlineNow()) reportReachable(false);
+  throw result.error;
 }
 
 async function request<T = any>(
