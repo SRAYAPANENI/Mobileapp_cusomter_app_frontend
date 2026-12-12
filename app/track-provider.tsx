@@ -1925,6 +1925,7 @@ export default function TrackProviderScreen() {
 
       <RatingModal
         visible={showRatingModal}
+        jobId={jobId}
         providerName={provider?.name ?? 'Provider'}
         onClose={handleRatingModalClose}
         onTip={() => { setShowRatingModal(false); setTipJobId(jobId ?? null); }}

@@ -4,7 +4,8 @@ import { TextInput } from '@/components/scaled-text';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { ThemedText } from '../themed-text';
 import { Fonts } from '@/constants/theme';
-import { Star, CheckCircle2 } from 'lucide-react-native';
+import { Star, CheckCircle2, ShieldCheck, AlertTriangle, Info } from 'lucide-react-native';
+import { SkoFyApi, type JobFact } from '@/services/api';
 import { NO_OFF_APP_ANSWER, OffAppAnswer, OffAppQuestion } from '@/components/off-app-question';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -19,6 +20,8 @@ export interface RatingDimensions {
 
 interface RatingModalProps {
   visible: boolean;
+  /** The job being rated: what Dodorez checked on it is shown above the stars. */
+  jobId?: string;
   /** After a rating was submitted ("Done"). */
   onClose: () => void;
   onSubmit: (ratings: RatingDimensions, comment: string, offApp: OffAppAnswer) => Promise<void>;
@@ -42,7 +45,7 @@ const DIMENSIONS: { key: keyof RatingDimensions; label: string; hint: string }[]
 // `key={jobId}` where it's reused for several jobs. Only the screen in view
 // shows it: a popup covers everything, so a screen underneath would put a
 // second one on top.
-export function RatingModal({ visible, onClose, onSubmit, providerName, onSkip, onTip }: RatingModalProps) {
+export function RatingModal({ visible, jobId, onClose, onSubmit, providerName, onSkip, onTip }: RatingModalProps) {
   const inView = useIsFocused();
   const [ratings, setRatings] = useState<RatingDimensions>({
     skill_rating: 0,
@@ -65,6 +68,19 @@ export function RatingModal({ visible, onClose, onSubmit, providerName, onSkip, 
     setIsSubmitted(false);
     setError(null);
   }, [visible, providerName]);
+
+  // What Dodorez checked on this job — facts to rate by, never a rating.
+  // Nothing is shown when there are none or they can't be loaded.
+  const [facts, setFacts] = useState<JobFact[]>([]);
+  useEffect(() => {
+    if (!visible || !jobId) return;
+    let cancelled = false;
+    setFacts([]);
+    SkoFyApi.jobs.facts(jobId)
+      .then((r) => { if (!cancelled) setFacts(Array.isArray(r?.facts) ? r.facts : []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [visible, jobId]);
 
   const setDimension = (key: keyof RatingDimensions, value: number) => {
     setRatings(prev => ({ ...prev, [key]: value }));
@@ -103,6 +119,24 @@ export function RatingModal({ visible, onClose, onSubmit, providerName, onSkip, 
             <ThemedText style={styles.subtitle}>
               How was your service with {providerName}?
             </ThemedText>
+
+            {facts.length > 0 && (
+              <View style={styles.factsBox}>
+                <View style={styles.factsHead}>
+                  <ShieldCheck size={14} color="#047857" />
+                  <ThemedText style={styles.factsTitle}>What Dodorez checked</ThemedText>
+                </View>
+                {facts.map((f) => (
+                  <View key={f.key} style={styles.factRow}>
+                    {f.tone === 'GOOD' ? <CheckCircle2 size={13} color="#16A34A" />
+                      : f.tone === 'CONCERN' ? <AlertTriangle size={13} color="#B45309" />
+                      : <Info size={13} color="#6B7280" />}
+                    <ThemedText style={[styles.factText, f.tone === 'CONCERN' && styles.factConcern]}>{f.text}</ThemedText>
+                  </View>
+                ))}
+                <ThemedText style={styles.factsNote}>Only you rate: the stars are yours.</ThemedText>
+              </View>
+            )}
 
             {DIMENSIONS.map(dim => (
               <View key={dim.key} style={styles.dimensionRow}>
@@ -220,6 +254,21 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 20,
   },
+  factsBox: {
+    width: '100%',
+    backgroundColor: '#F0FDF4',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 16,
+    gap: 4,
+  },
+  factsHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
+  factsTitle: { fontSize: 13, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#047857' },
+  factRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  factText: { flexShrink: 1, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppins, color: '#111827' },
+  factConcern: { color: '#B45309', fontFamily: Fonts.poppinsSemiBold },
+  factsNote: { fontSize: 11, lineHeight: 15, fontFamily: Fonts.poppins, color: '#6B7280', marginTop: 4 },
   dimensionRow: {
     width: '100%',
     marginBottom: 12,

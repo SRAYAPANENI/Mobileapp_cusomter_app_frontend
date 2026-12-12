@@ -579,6 +579,13 @@ export interface JobTabCounts {
 // Mirrors the backend's JobShapeIn (app/schemas/job.py).
 /** An online job's meeting (skofy-backend app/services/meeting_service.py):
  * the link, and the short address that opens it in a laptop's browser. */
+/** One thing Dodorez checked on a job (server app/domain/job_facts.py). */
+export interface JobFact {
+  key: string;
+  text: string;
+  tone: 'GOOD' | 'NOTE' | 'CONCERN';
+}
+
 export interface MeetingInfo {
   url: string;
   code: string;
@@ -1614,6 +1621,12 @@ export const SkoFyApi = {
       provider_asked_off_app?: boolean | null;
       off_app_note?: string;
     }) => request(`/jobs/${jobId}/review`, { method: 'POST', body: JSON.stringify(review) }),
+
+    /** What Dodorez itself checked on the job, shown as the customer rates:
+     * arrival against the time due, photos, the inspection, disputes. Facts,
+     * never stars: only the customer rates (server app/domain/job_facts.py). */
+    facts: async (jobId: string): Promise<{ facts: JobFact[] }> =>
+      request(`/jobs/${jobId}/facts`),
 
     // Finished jobs (completed or disputed) the customer hasn't rated yet.
     pendingRatings: async (): Promise<{ job_id: string; title: string; counterpart_name: string; status: string }[]> =>

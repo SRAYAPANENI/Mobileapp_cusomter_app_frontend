@@ -399,6 +399,7 @@ export default function JobHistoryScreen() {
       <RatingModal
         key={ratingTarget?.jobId ?? 'none'}
         visible={!!ratingTarget}
+        jobId={ratingTarget?.jobId}
         providerName={ratingTarget?.providerName ?? ''}
         onClose={() => setRatingTarget(null)}
         onTip={() => { if (ratingTarget) setTipTarget(ratingTarget); setRatingTarget(null); }}

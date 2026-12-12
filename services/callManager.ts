@@ -642,6 +642,8 @@ const JOB_UPDATE_ROUTES: Record<string, JobUpdateRoute> = {
   agent_door: '/track-provider',
   // Their person said yes, or stopped our texts: the agent's settings.
   agent_person: '/agent',
+  // A finished job not rated yet: the agent reminds, the customer rates (§16).
+  rate_provider: '/track-provider',
 };
 
 /** Where a job update opens — the same for a tapped push and a row in the

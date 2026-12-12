@@ -22,6 +22,7 @@ import {
   XCircle,
   Star,
   Briefcase,
+  ShieldCheck,
 } from 'lucide-react-native';
 import { VehicleIcon } from '@/components/vehicle-icon';
 import { PriceTag } from '@/components/price-tag';
@@ -241,6 +242,20 @@ function ApplicantCard({
           </View>
         )}
 
+        {/* What Dodorez itself recorded on their latest jobs — facts beside
+            the stars, never in them (backend app/domain/job_facts.py). */}
+        {(item as any).checkedRecord?.length > 0 && (
+          <View style={styles.checkedBox}>
+            <View style={styles.checkedHead}>
+              <ShieldCheck size={13} color="#047857" />
+              <ThemedText style={styles.checkedTitle}>Checked by Dodorez</ThemedText>
+            </View>
+            {(item as any).checkedRecord.map((line: string) => (
+              <ThemedText key={line} style={styles.checkedLine}>{line}</ThemedText>
+            ))}
+          </View>
+        )}
+
         <View style={styles.detailsGrid}>
           <View style={styles.detailItem}>
             <View style={styles.iconTextRow}>
@@ -332,6 +347,8 @@ function mapApiApplicant(a: any): Applicant & { applicationId: string; providerI
     vehicleMissing: !!a.vehicle_missing,
     // Booked on another job at this time: not hireable until they're free.
     unavailable: !!a.unavailable,
+    // "On time 9 of 10 visits", "Photo proof on 6 of 6 jobs": what Dodorez checked.
+    checkedRecord: Array.isArray(a.checked_record) ? a.checked_record : [],
   } as any;
 }
 
@@ -867,6 +884,10 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppins, color: '#6B7280',
   },
   vehicleRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  checkedBox: { backgroundColor: '#ECFDF5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 16, gap: 2 },
+  checkedHead: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 2 },
+  checkedTitle: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#047857' },
+  checkedLine: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#065F46' },
   vehicleText: { flexShrink: 1, fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppinsSemiBold, color: '#047857' },
   professionText: {
     fontSize: 14,

@@ -64,6 +64,7 @@ export function RatingReminder() {
     <RatingModal
       key={pending.job_id}
       visible
+      jobId={pending.job_id}
       providerName={pending.counterpart_name}
       onSubmit={submit}
       onClose={() => setPending(null)}

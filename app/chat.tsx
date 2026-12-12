@@ -1314,6 +1314,7 @@ export default function ChatScreen() {
       {/* Asked once when opening a finished job's chat that isn't rated */}
       <RatingModal
         visible={ratingVisible}
+        jobId={jobId}
         providerName={name || 'the provider'}
         onSubmit={submitRating}
         onClose={() => setRatingVisible(false)}
