@@ -29,6 +29,11 @@ export function alreadyRated(err: unknown): boolean {
   return e?.error_code === 'CONFLICT' || /already submitted/i.test(e?.message ?? '');
 }
 
+/** Asked again: the agent reminded them to rate this job (`rate_provider`). */
+export function forgetRatingSkipped(jobId: string) {
+  handledThisSession.delete(jobId);
+}
+
 export function isRatingSkipped(jobId: string): boolean {
   return handledThisSession.has(jobId);
 }

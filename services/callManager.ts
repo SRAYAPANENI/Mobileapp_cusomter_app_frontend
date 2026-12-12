@@ -13,6 +13,7 @@ import { SkoFyApi, TokenStore, getFreshAccessToken } from './api';
 import { AppLock } from './appLock';
 import { stopAppConfigSocket } from './app-config-socket';
 import { applyAgentStatus, entryFromPush, removeAgentJob } from './agentBoard';
+import { forgetRatingSkipped } from './ratingReminders';
 import { openJobScreen } from './jobScreens';
 import { isScreenInFront, openScreen } from './openScreens';
 
@@ -1638,6 +1639,10 @@ export function registerBackgroundHandler() {
       // Hired: the job's live "agent is working" line goes (services/agentBoard.ts).
       await removeAgentJob(remoteMessage.data.job_id as string).catch(() => {});
     }
+    if (remoteMessage.data?.type === 'rate_provider' && remoteMessage.data?.job_id) {
+      // The agent's reminder to rate: the job's screen asks again, even after "Maybe later".
+      forgetRatingSkipped(remoteMessage.data.job_id as string);
+    }
     const updateRoute = JOB_UPDATE_ROUTES[remoteMessage.data?.type as string];
     if (updateRoute) {
       await showJobUpdateNotification(
@@ -1852,6 +1857,10 @@ export function initCallManager() {
     if (remoteMessage.data?.type === 'agent_hired' && remoteMessage.data?.job_id) {
       // Hired: the job's live "agent is working" line goes (services/agentBoard.ts).
       await removeAgentJob(remoteMessage.data.job_id as string).catch(() => {});
+    }
+    if (remoteMessage.data?.type === 'rate_provider' && remoteMessage.data?.job_id) {
+      // The agent's reminder to rate: the job's screen asks again, even after "Maybe later".
+      forgetRatingSkipped(remoteMessage.data.job_id as string);
     }
     const updateRoute = JOB_UPDATE_ROUTES[remoteMessage.data?.type as string];
     if (updateRoute) {
