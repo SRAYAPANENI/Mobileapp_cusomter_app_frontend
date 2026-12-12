@@ -53,6 +53,7 @@ import { QuoteGuide } from '@/components/price-guide-note';
 import type { OffAppAnswer } from '@/components/off-app-question';
 import { alreadyRated, isRatingSkipped, markRatingSkipped, markRatingSubmitted, ratingStillOwed } from '@/services/ratingReminders';
 import { loadJobFacts } from '@/services/jobFacts';
+import { clearJobTracker } from '@/services/jobTracker';
 import { CheckoutSheet } from '@/components/checkout-sheet';
 import { GoodsHoldCard, PickupCodeEditor, goodsReceiptLine } from '@/components/pickup-tracking';
 import { useHirePayment } from '@/hooks/use-hire-payment';
@@ -480,6 +481,11 @@ export default function TrackProviderScreen() {
   // once, unless skipped this session. Rated already: never asked again.
   const completedNow = isCompleted || jobStatus === 'COMPLETED';
   const finished = completedNow || jobStatus === 'DISPUTED';
+  // Ended — maybe by them, on this screen, with no push to say so: the job's
+  // pinned lock-screen tracker goes (services/jobTracker.ts).
+  useEffect(() => {
+    if (jobId && (finished || jobStatus === 'CANCELLED' || jobStatus === 'EXPIRED')) void clearJobTracker(jobId);
+  }, [jobId, finished, jobStatus]);
   // Done: whether "Book again" would be taken (the server's can_book_again —
   // not for someone had through a business, or whose account is closing).
   // Read once it's done: the first read may have been while it was under way.

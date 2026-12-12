@@ -14,7 +14,7 @@ import { AppLock } from './appLock';
 import { stopAppConfigSocket } from './app-config-socket';
 import { applyAgentStatus, entryFromPush, removeAgentJob } from './agentBoard';
 import { forgetRatingSkipped } from './ratingReminders';
-import { clearJobTracker, showJobTracker } from './jobTracker';
+import { clearJobTracker, showJobTracker, sweepJobTrackers } from './jobTracker';
 import { openJobScreen } from './jobScreens';
 import { isScreenInFront, openScreen } from './openScreens';
 
@@ -128,6 +128,8 @@ const PENDING_CALL_MAX_AGE_MS = 30000;
 
 AppState.addEventListener('change', (state) => {
   if (state !== 'active') return;
+  // Trackers of jobs that ended with no push (services/jobTracker.ts).
+  hasSession().then((signedIn) => { if (signedIn) sweepJobTrackers(); }).catch(() => {});
   if (!pendingCall) {
     // Back from settings, or a lock-screen call that came as a banner only:
     // check again whether full-screen calls are allowed.

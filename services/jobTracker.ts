@@ -18,6 +18,7 @@ import notifee, {
   AndroidCategory, AndroidImportance, AndroidStyle, AndroidVisibility,
 } from '@notifee/react-native';
 import { Platform } from 'react-native';
+import { SkoFyApi } from './api';
 
 const CHANNEL = 'job_progress_v1';
 const BRAND = '#FFCE48';
@@ -36,6 +37,8 @@ interface Tracked {
   jobTitle: string;
   provider: string;
   byAgent: boolean;
+  /** When the server read the job (ms) — an older read never replaces a newer one. */
+  ver: number;
 }
 
 function read(data: Record<string, any> | undefined): Tracked | null {
@@ -54,6 +57,7 @@ function read(data: Record<string, any> | undefined): Tracked | null {
     jobTitle: String(data.track_title || 'Your job'),
     provider: String(data.track_provider || ''),
     byAgent: data.track_agent === '1',
+    ver: Number(data.track_ver) || 0,
   };
 }
 
@@ -80,6 +84,10 @@ export async function showJobTracker(data: Record<string, any> | undefined): Pro
   const t = read(data);
   if (!t) return false;
   try {
+    // Pushes can arrive out of order: one read before what's shown is old news.
+    const shown = (await notifee.getDisplayedNotifications())
+      .find((n) => n.id === trackerId(t.jobId))?.notification?.data;
+    if (t.ver && Number(shown?.trackerVer) > t.ver) return true;
     await notifee.createChannel({
       id: CHANNEL, name: 'Job progress', importance: AndroidImportance.HIGH,
       visibility: AndroidVisibility.PUBLIC,
@@ -95,7 +103,7 @@ export async function showJobTracker(data: Record<string, any> | undefined): Pro
       title: t.title,
       subtitle: t.jobTitle,
       body: t.body || steps,
-      data: { trackerJobId: t.jobId, trackerLive: live ? '1' : '' },
+      data: { trackerJobId: t.jobId, trackerLive: live ? '1' : '', trackerVer: String(t.ver) },
       android: {
         channelId: CHANNEL,
         category: AndroidCategory.PROGRESS,
@@ -127,4 +135,39 @@ export async function showJobTracker(data: Record<string, any> | undefined): Pro
 export async function clearJobTracker(jobId: string | undefined): Promise<void> {
   if (Platform.OS !== 'android' || !jobId) return;
   await notifee.cancelNotification(trackerId(jobId)).catch(() => {});
+}
+
+// A job can end with no push to say so — the customer cancelled it, or
+// approved the work, on this phone. Coming back to the app, a tracker still
+// pinned for a job that's no longer going is taken down.
+const GOING = ['ACCEPTED', 'INSPECTING', 'INVOICE_PENDING', 'IN_PROGRESS'];
+let sweeping = false;
+let lastSweep = 0;
+const SWEEP_GAP_MS = 60_000;
+
+export async function sweepJobTrackers(): Promise<void> {
+  if (Platform.OS !== 'android' || sweeping || Date.now() - lastSweep < SWEEP_GAP_MS) return;
+  sweeping = true;
+  lastSweep = Date.now();
+  try {
+    const shown = await notifee.getDisplayedNotifications();
+    const live = shown
+      .map((n) => n.notification?.data)
+      .filter((d): d is Record<string, any> => !!d?.trackerJobId && d?.trackerLive === '1')
+      .map((d) => String(d.trackerJobId));
+    for (const jobId of live) {
+      try {
+        const job: any = await SkoFyApi.jobs.get(jobId);
+        const status = job?.status ?? job?.data?.status;
+        if (status && !GOING.includes(status)) await clearJobTracker(jobId);
+      } catch (err: any) {
+        // Gone or not theirs any more: nothing to track. Offline: try next time.
+        if (err?.error_code === 'NOT_FOUND' || err?.error_code === 'FORBIDDEN') await clearJobTracker(jobId);
+      }
+    }
+  } catch {
+    // Best effort.
+  } finally {
+    sweeping = false;
+  }
 }
