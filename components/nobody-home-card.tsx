@@ -59,6 +59,7 @@ export function NobodyHomeCard({ jobId, jobStatus, onReport, onPhotos, onError }
     ...(view?.arrival_photo_url ? [{ uri: view.arrival_photo_url, caption: 'On arrival' }] : []),
     ...(view?.work_photos ?? []).map((uri, i) => ({ uri, caption: `Finished work ${i + 1}` })),
   ];
+  const delivery = !!state.delivery;
   const waitingForYou = !!view?.pay_release_at && !view.approved_at && jobStatus === 'COMPLETED';
 
   // Off: offered while it can still change.
@@ -71,14 +72,16 @@ export function NobodyHomeCard({ jobId, jobStatus, onReport, onPhotos, onError }
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title}>{"Won't be home?"}</ThemedText>
             <ThemedText style={s.muted}>
-              This job can be done without you — no code needed.
+              {delivery ? 'It can be left at your door — no code needed.' : 'This job can be done without you — no code needed.'}
             </ThemedText>
           </View>
         </View>
         {asking ? (
           <View style={s.ask}>
             <ThemedText style={s.body}>
-              {`The provider photographs arriving and the finished work, where you can see them. You get ${HOLD_HOURS} hours to look before they're paid — approve sooner, or report a problem.`}
+              {delivery
+                ? `The provider leaves it at your door and photographs it there, where you can see it. You get ${HOLD_HOURS} hours to check before they're paid — approve sooner, or report a problem.`
+                : `The provider photographs arriving and the finished work, where you can see them. You get ${HOLD_HOURS} hours to look before they're paid — approve sooner, or report a problem.`}
             </ThemedText>
             <View style={s.row}>
               <TouchableOpacity style={[s.button, s.buttonGhost]} onPress={() => setAsking(false)} disabled={busy}>
@@ -106,7 +109,9 @@ export function NobodyHomeCard({ jobId, jobStatus, onReport, onPhotos, onError }
         <View style={{ flex: 1 }}>
           <ThemedText style={s.title}>Nobody will be home</ThemedText>
           <ThemedText style={s.muted}>
-            {photos.length ? 'Their photos, in place of the code.' : 'No code — they photograph arriving and the finished work.'}
+            {delivery
+              ? 'No code — it’s left at your door, with a photo.'
+              : photos.length ? 'Their photos, in place of the code.' : 'No code — they photograph arriving and the finished work.'}
           </ThemedText>
         </View>
         {state.changeable && (
@@ -128,7 +133,7 @@ export function NobodyHomeCard({ jobId, jobStatus, onReport, onPhotos, onError }
           ))}
         </ScrollView>
       )}
-      {photos.length === 0 && (
+      {photos.length === 0 && !delivery && (
         <View style={s.note}><Camera size={14} color="#6B7280" /><ThemedText style={s.noteText}>Photos show up here as they take them.</ThemedText></View>
       )}
 

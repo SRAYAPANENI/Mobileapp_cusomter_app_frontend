@@ -760,6 +760,8 @@ export interface NobodyHomeStatus {
   /** Until the provider arrives. */
   changeable: boolean;
   on: boolean;
+  /** A delivery: left at the door with its drop-off photo (shown with the trip). */
+  delivery?: boolean;
   view: NobodyHomeView | null;
 }
 
