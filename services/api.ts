@@ -736,6 +736,8 @@ export interface AgentAutonomy {
   /** Asked, no YES yet. */
   contact_pending?: boolean;
   text_codes: boolean;
+  /** Jobs that can be done with nobody home (outdoor work, deliveries) start with it on. */
+  nobody_home_default?: boolean;
   has_card: boolean;
   /** A test server without texting: the app shows what the person would get. */
   test_texts?: boolean;
@@ -782,6 +784,7 @@ export interface AgentAutonomyUpdate {
   contact_phone: string | null;
   contact_agreed: boolean;
   text_codes: boolean;
+  nobody_home_default: boolean;
 }
 
 /** What the agent did alone on a job: its hire, and whether it can still be undone. */

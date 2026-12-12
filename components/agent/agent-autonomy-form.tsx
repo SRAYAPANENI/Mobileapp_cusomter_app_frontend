@@ -26,6 +26,8 @@ interface Draft {
   /** Their number (E.164) as saved — agreed, waiting for YES, or still to ask; '' for none. */
   contactPhone: string;
   textCodes: boolean;
+  /** Usually out: jobs that can be done with nobody home start with it on. */
+  nobodyHome: boolean;
 }
 
 const asText = (v: string | null) => (v == null ? '' : String(Number(v)));
@@ -33,7 +35,7 @@ const asText = (v: string | null) => (v == null ? '' : String(Number(v)));
 const draftOf = (a: AgentAutonomy): Draft => ({
   perJob: asText(a.per_job_limit), monthly: asText(a.monthly_limit), undo: a.undo_minutes,
   quotes: a.accept_quotes, contactName: a.contact_name ?? '', contactPhone: a.contact_phone ?? '',
-  textCodes: a.text_codes,
+  textCodes: a.text_codes, nobodyHome: !!a.nobody_home_default,
 });
 
 const amount = (text: string): number | null => {
@@ -92,6 +94,7 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
       per_job_limit: amount(draft.perJob), monthly_limit: amount(draft.monthly), undo_minutes: draft.undo,
       accept_quotes: draft.quotes, contact_name: draft.contactName.trim() || null,
       contact_phone: draft.contactPhone || null, contact_agreed: autonomy.contact_agreed, text_codes: draft.textCodes,
+      nobody_home_default: draft.nobodyHome,
     };
     try {
       const kept = await SkoFyApi.agent.updateAutonomy(body);

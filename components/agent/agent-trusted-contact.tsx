@@ -4,7 +4,7 @@ import { US_PHONE_INPUT_MAX, UsPhonePrefix, formatUsPhone, isUsPhone, usPhoneDig
 import { Fonts } from '@/constants/theme';
 import { AgentAutonomy, AgentTestText, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
-import { BadgeCheck, Clock3, FlaskConical, KeyRound, RefreshCw } from 'lucide-react-native';
+import { BadgeCheck, Clock3, DoorClosed, FlaskConical, KeyRound, RefreshCw } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import type { AutonomyDraft } from './agent-autonomy-form';
@@ -191,6 +191,18 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
         {agreed ? "Or choose job by job, from each job's card." : 'Once they reply YES.'}
       </ThemedText>
 
+      <View style={[s.switchRow, s.divider]}>
+        <DoorClosed size={18} color="#111827" />
+        <ThemedText style={[s.title, { flex: 1 }]}>Nobody home? Outdoor work and deliveries without you</ThemedText>
+        <Switch value={draft.nobodyHome} onValueChange={(v) => set({ nobodyHome: v })} disabled={disabled}
+          trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
+          accessibilityLabel="Nobody will be home for outdoor work and deliveries" />
+      </View>
+      <ThemedText style={s.hint}>
+        {draft.nobodyHome
+          ? "Lawn care, windows, a delivery and the like start with Nobody will be home: no code — the provider photographs arriving and the finished work, and you get 24 hours to check before they're paid. Change it in any job until they arrive. Work inside your home still needs you or your person."
+          : "For work that needs no one to let them in, turn on Nobody will be home in the job — or here, for every such job. The provider's photos stand in for the code."}
+      </ThemedText>
       {autonomy.test_texts && (
         <TestTexts texts={testTexts} onRefresh={loadTestTexts} waiting={step === 'waiting'} busy={busy} onReply={playReply} />
       )}
