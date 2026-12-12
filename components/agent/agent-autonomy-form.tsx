@@ -15,7 +15,7 @@ const MAX_LIMIT = 5000;
 // What the agent may do alone (docs/AI_CUSTOMER_AGENT_DESIGN.md §13): its money
 // limits, the undo window after it hires, quotes, and someone who gets a job's
 // code (agent-trusted-contact.tsx). Held until "Save", like the rest of the
-// settings — but for confirming that person, which is kept as it happens.
+// settings — but for asking that person, which happens straight away.
 
 interface Draft {
   perJob: string;
@@ -23,7 +23,7 @@ interface Draft {
   undo: number;
   quotes: boolean;
   contactName: string;
-  /** Their confirmed number (E.164), or a saved one still to confirm; '' for none. */
+  /** Their number (E.164) as saved — agreed, waiting for YES, or still to ask; '' for none. */
   contactPhone: string;
   textCodes: boolean;
 }
@@ -49,7 +49,7 @@ function problemWith(d: Draft, saved: AgentAutonomy): string | null {
   if ((perJob ?? 0) > MAX_LIMIT || (monthly ?? 0) > MAX_LIMIT) return `Limits go up to $${MAX_LIMIT.toLocaleString()}.`;
   if (perJob != null && monthly != null && perJob > monthly) return "The limit per job can't be more than the limit a month.";
   if (d.textCodes && !(d.contactPhone && d.contactPhone === saved.contact_phone && saved.contact_agreed)) {
-    return 'Confirm their number first.';
+    return 'They need to reply YES to our text first.';
   }
   return null;
 }
@@ -77,7 +77,7 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
   const dirty = !!draft && !!saved && JSON.stringify(draft) !== JSON.stringify(saved);
   const set = (patch: Partial<Draft>) => { setDraft((d) => (d ? { ...d, ...patch } : d)); setError(null); };
   const undo = () => { setDraft(saved); setError(null); };
-  /** Their person was confirmed: kept already, so the draft takes it as saved. */
+  /** Their person was asked, or said yes: kept already, so the draft takes it as saved. */
   const adoptContact = (kept: AgentAutonomy) => {
     setDraft((d) => (d ? { ...d, contactName: kept.contact_name ?? '', contactPhone: kept.contact_phone ?? '', textCodes: kept.text_codes } : d));
     setAutonomy(kept);

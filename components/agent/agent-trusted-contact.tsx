@@ -2,46 +2,41 @@ import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { US_PHONE_INPUT_MAX, UsPhonePrefix, formatUsPhone, isUsPhone, usPhoneDigits } from '@/components/us-phone-prefix';
 import { Fonts } from '@/constants/theme';
-import { AgentTestText, SkoFyApi } from '@/services/api';
+import { AgentAutonomy, AgentTestText, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
-import { BadgeCheck, FlaskConical, KeyRound, RefreshCw } from 'lucide-react-native';
+import { BadgeCheck, Clock3, FlaskConical, KeyRound, RefreshCw } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import type { AutonomyDraft } from './agent-autonomy-form';
 
 // Someone at home (docs/AI_CUSTOMER_AGENT_DESIGN.md §14). The agent never
-// answers a job's code; a person the customer trusts gets a link when it's
-// issued and sees the code once they say they're at the door. Their number
-// counts only once they've confirmed it: Dodorez texts them a code and the
-// customer types in what they read back — sent and confirmed here, straight
-// away. Removing them, and "text them every code", wait for Save like the rest.
+// answers a job's code; a person the customer trusts is texted it when the
+// provider arrives. Adding them sends one text asking — they count once they
+// reply YES (no links, no codes to read back: both look like scams). Asking
+// happens straight away; removing them and "text them every code" wait for
+// Save like the rest.
 
-type Step = 'show' | 'enter' | 'code';
+type Step = 'show' | 'waiting' | 'enter';
 
-const CODE_DIGITS = 6;
+// While waiting for their YES, look again this often (a push says so too).
+const WAITING_POLL_MS = 15000;
+
+const firstOf = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || '';
 
 export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disabled?: boolean }) {
   const { autonomy, draft, set, adoptContact } = a;
-  const confirmed = !!autonomy?.contact_agreed && !!autonomy.contact_phone
-    && draft?.contactPhone === autonomy.contact_phone;
-  const [step, setStep] = useState<Step>(confirmed ? 'show' : 'enter');
-  // A number saved before it had to be confirmed is filled in, one tap from its code.
-  const [name, setName] = useState(() => (confirmed ? '' : autonomy?.contact_name ?? ''));
-  const [digits, setDigits] = useState(() => (confirmed ? '' : usPhoneDigits(autonomy?.contact_phone ?? '')));
-  const [code, setCode] = useState('');
+  const same = !!autonomy?.contact_phone && draft?.contactPhone === autonomy.contact_phone;
+  const agreed = same && !!autonomy?.contact_agreed;
+  const waiting = same && !agreed && !!autonomy?.contact_pending;
+  const [changing, setChanging] = useState(false);
+  const step: Step = changing ? 'enter' : agreed ? 'show' : waiting ? 'waiting' : 'enter';
+
+  // A number saved before people had to agree is filled in, one tap from asking.
+  const [name, setName] = useState(() => (agreed || waiting ? '' : autonomy?.contact_name ?? ''));
+  const [digits, setDigits] = useState(() => (agreed || waiting ? '' : usPhoneDigits(autonomy?.contact_phone ?? '')));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [testTexts, setTestTexts] = useState<AgentTestText[]>([]);
-
-  const startEntering = useCallback(() => {
-    setName(''); setDigits(''); setCode(''); setProblem(null);
-    setStep('enter');
-  }, []);
-
-  // Confirmed or not from outside the card — Undo after Remove brings them back.
-  useEffect(() => {
-    setStep((now) => (confirmed ? (now === 'code' ? now : 'show') : (now === 'show' ? 'enter' : now)));
-  }, [confirmed]);
 
   const loadTestTexts = useCallback(async () => {
     if (!autonomy?.test_texts) return;
@@ -49,42 +44,56 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
   }, [autonomy?.test_texts]);
   useEffect(() => { loadTestTexts(); }, [loadTestTexts]);
 
+  // Waiting for their YES: see it arrive without leaving the screen.
+  useEffect(() => {
+    if (step !== 'waiting') return;
+    const timer = setInterval(async () => {
+      try {
+        const now = await SkoFyApi.agent.getAutonomy();
+        if (now.contact_agreed) adoptContact(now);
+      } catch { /* next time */ }
+    }, WAITING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!autonomy || !draft) return null;
 
-  const sendCode = async () => {
-    if (!name.trim()) { setProblem('Add their name, so they know who is asking.'); return; }
-    if (!isUsPhone(digits)) { setProblem('Enter their 10-digit US mobile number.'); return; }
+  const kept = (now: AgentAutonomy) => {
+    adoptContact(now);
+    setChanging(false);
+    setProblem(null);
+    loadTestTexts();
+  };
+
+  const ask = async (who = name, number = digits) => {
+    if (!who.trim()) { setProblem('Add their name, so they know who is asking.'); return; }
+    if (!isUsPhone(number)) { setProblem('Enter their 10-digit US mobile number.'); return; }
     setBusy(true); setProblem(null);
     try {
-      await SkoFyApi.agent.sendContactCode(name.trim(), `+1${digits}`);
+      kept(await SkoFyApi.agent.askContact(who.trim(), `+1${number}`));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setCode('');
-      setStep('code');
-      loadTestTexts();
     } catch (err: any) {
       setProblem(err?.message ?? 'Not sent — please try again.');
     } finally { setBusy(false); }
   };
 
-  const confirm = async () => {
-    if (code.length !== CODE_DIGITS) { setProblem(`Enter the ${CODE_DIGITS}-digit code they got.`); return; }
+  const playReply = async (body: string) => {
     setBusy(true); setProblem(null);
-    try {
-      adoptContact(await SkoFyApi.agent.confirmContact(code));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setStep('show');
-    } catch (err: any) {
-      setProblem(err?.message ?? 'Not confirmed — please try again.');
+    try { kept(await SkoFyApi.agent.testReply(body)); } catch (err: any) {
+      setProblem(err?.message ?? 'Not sent — please try again.');
     } finally { setBusy(false); }
   };
+
+  const change = () => { setName(''); setDigits(''); setProblem(null); setChanging(true); };
 
   const remove = () => {
     Haptics.selectionAsync().catch(() => {});
     set({ contactName: '', contactPhone: '', textCodes: false });
-    startEntering();
+    setName(''); setDigits(''); setChanging(false);
   };
 
-  const first = (draft.contactName || name).trim().split(/\s+/)[0] || 'them';
+  const first = firstOf(draft.contactName) || 'them';
+  const savedNumber = formatUsPhone(usPhoneDigits(draft.contactPhone));
 
   return (
     <View style={s.card}>
@@ -93,27 +102,53 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
         <View style={{ flex: 1 }}>
           <ThemedText style={s.title}>Someone at home</ThemedText>
           <ThemedText style={s.muted}>
-            {"Your agent never answers a job's code — it proves someone you trust is there. When the provider arrives, they get a link: once they say they're at the door, it shows them the code and tells you."}
+            {"Your agent never answers a job's code — it proves someone you trust is there. When the provider arrives, your person gets the code by text and gives it to them in person."}
           </ThemedText>
         </View>
       </View>
 
-      {step === 'show' && confirmed && (
+      {step === 'show' && (
         <View style={s.person}>
           <View style={s.avatar}><ThemedText style={s.avatarText}>{(draft.contactName || '?').slice(0, 1).toUpperCase()}</ThemedText></View>
           <View style={{ flex: 1 }}>
             <ThemedText style={s.personName} numberOfLines={1}>{draft.contactName}</ThemedText>
-            <View style={s.confirmedRow}>
+            <View style={s.stateRow}>
               <BadgeCheck size={13} color="#15803D" />
-              <ThemedText style={s.confirmed}>{formatUsPhone(usPhoneDigits(draft.contactPhone))} · Confirmed</ThemedText>
+              <ThemedText style={s.agreed}>{savedNumber} · Said yes</ThemedText>
             </View>
           </View>
-          <TouchableOpacity onPress={startEntering} disabled={disabled} hitSlop={8} accessibilityRole="button">
+          <TouchableOpacity onPress={change} disabled={disabled} hitSlop={8} accessibilityRole="button">
             <ThemedText style={s.link}>Change</ThemedText>
           </TouchableOpacity>
           <TouchableOpacity onPress={remove} disabled={disabled} hitSlop={8} accessibilityRole="button">
             <ThemedText style={[s.link, s.linkDanger]}>Remove</ThemedText>
           </TouchableOpacity>
+        </View>
+      )}
+
+      {step === 'waiting' && (
+        <View style={s.form}>
+          <View style={s.person}>
+            <View style={[s.avatar, s.avatarWaiting]}><Clock3 size={16} color="#B45309" /></View>
+            <View style={{ flex: 1 }}>
+              <ThemedText style={s.personName} numberOfLines={1}>{draft.contactName}</ThemedText>
+              <ThemedText style={s.waiting}>{savedNumber} · Waiting for YES</ThemedText>
+            </View>
+          </View>
+          <ThemedText style={s.body}>
+            {`We texted ${first} asking. They count once they reply YES — you'll get a notification.`}
+          </ThemedText>
+          <View style={s.row}>
+            <TouchableOpacity onPress={() => ask(draft.contactName, usPhoneDigits(draft.contactPhone))} disabled={busy || disabled} hitSlop={8}>
+              <ThemedText style={s.link}>Text again</ThemedText>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={change} disabled={busy || disabled} hitSlop={8}>
+              <ThemedText style={s.link}>Someone else</ThemedText>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={remove} disabled={busy || disabled} hitSlop={8}>
+              <ThemedText style={[s.link, s.linkDanger]}>Remove</ThemedText>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 
@@ -130,64 +165,44 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
               autoComplete="tel-national" textContentType="telephoneNumber" maxLength={US_PHONE_INPUT_MAX}
               editable={!disabled && !busy} accessibilityLabel="Their mobile number" />
           </View>
-          {!!autonomy.contact_phone && !autonomy.contact_agreed && usPhoneDigits(autonomy.contact_phone) === digits && (
-            <ThemedText style={s.warn}>Confirm this number to use it — they get a code to read back to you.</ThemedText>
-          )}
-          <TouchableOpacity style={[s.button, (disabled || busy) && s.buttonOff]} onPress={sendCode} disabled={disabled || busy}
+          <TouchableOpacity style={[s.button, (disabled || busy) && s.buttonOff]} onPress={() => ask()} disabled={disabled || busy}
             accessibilityRole="button">
-            {busy ? <ActivityIndicator color="#111827" /> : <ThemedText style={s.buttonText}>Text them a code</ThemedText>}
+            {busy ? <ActivityIndicator color="#111827" /> : <ThemedText style={s.buttonText}>Ask them by text</ThemedText>}
           </TouchableOpacity>
           <ThemedText style={s.hint}>
-            {"They get one text asking if it's OK, with a code to read back to you. Nothing else until a provider arrives."}
+            {"They get one text saying who's asking, and reply YES to agree. Nothing else until a provider arrives."}
           </ThemedText>
-          {confirmed && (
-            <TouchableOpacity onPress={() => { setStep('show'); setProblem(null); }} hitSlop={8}>
-              <ThemedText style={s.link}>Keep {draft.contactName.split(/\s+/)[0]}</ThemedText>
+          {changing && (
+            <TouchableOpacity onPress={() => { setChanging(false); setProblem(null); }} hitSlop={8}>
+              <ThemedText style={s.link}>Keep {first}</ThemedText>
             </TouchableOpacity>
           )}
-        </View>
-      )}
-
-      {step === 'code' && (
-        <View style={s.form}>
-          <ThemedText style={s.body}>
-            We texted {formatUsPhone(digits)} a {CODE_DIGITS}-digit code. Ask {name.trim().split(/\s+/)[0] || 'them'} to read it to you.
-          </ThemedText>
-          <TextInput style={[s.input, s.codeInput]} value={code}
-            onChangeText={(t) => { setCode(t.replace(/\D/g, '').slice(0, CODE_DIGITS)); setProblem(null); }}
-            placeholder="••••••" placeholderTextColor="#D1D5DB" keyboardType="number-pad" maxLength={CODE_DIGITS}
-            autoComplete="off" textContentType="oneTimeCode" editable={!busy} accessibilityLabel="Their code" />
-          <TouchableOpacity style={[s.button, busy && s.buttonOff]} onPress={confirm} disabled={busy} accessibilityRole="button">
-            {busy ? <ActivityIndicator color="#111827" /> : <ThemedText style={s.buttonText}>Confirm {name.trim().split(/\s+/)[0] || 'them'}</ThemedText>}
-          </TouchableOpacity>
-          <View style={s.row}>
-            <TouchableOpacity onPress={sendCode} disabled={busy} hitSlop={8}><ThemedText style={s.link}>Send again</ThemedText></TouchableOpacity>
-            <TouchableOpacity onPress={() => { setStep('enter'); setProblem(null); }} disabled={busy} hitSlop={8}>
-              <ThemedText style={s.link}>Change number</ThemedText>
-            </TouchableOpacity>
-          </View>
         </View>
       )}
 
       {!!problem && <ThemedText style={s.error}>{problem}</ThemedText>}
 
       <View style={[s.switchRow, s.divider]}>
-        <ThemedText style={[s.title, { flex: 1 }]}>{`Text ${confirmed ? first : 'them'} every job's code`}</ThemedText>
-        <Switch value={draft.textCodes} onValueChange={(v) => set({ textCodes: v })} disabled={disabled || !confirmed}
+        <ThemedText style={[s.title, { flex: 1 }]}>{`Text ${agreed ? first : 'them'} every job's code`}</ThemedText>
+        <Switch value={draft.textCodes} onValueChange={(v) => set({ textCodes: v })} disabled={disabled || !agreed}
           trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Text them every job's code" />
       </View>
       <ThemedText style={s.hint}>
-        {confirmed ? "Or choose job by job, from each job's card." : 'Confirm their number first.'}
+        {agreed ? "Or choose job by job, from each job's card." : 'Once they reply YES.'}
       </ThemedText>
 
-      {autonomy.test_texts && <TestTexts texts={testTexts} onRefresh={loadTestTexts} />}
+      {autonomy.test_texts && (
+        <TestTexts texts={testTexts} onRefresh={loadTestTexts} waiting={step === 'waiting'} busy={busy} onReply={playReply} />
+      )}
     </View>
   );
 }
 
-/** A test server sends no texts: what the person would have got, links tappable,
- *  so the whole flow can be played from this phone. */
-function TestTexts({ texts, onRefresh }: { texts: AgentTestText[]; onRefresh: () => void }) {
+/** A test server sends no texts: what the person would have got, and a stand-in
+ *  for their reply, so the whole flow can be played from this phone. */
+function TestTexts({ texts, onRefresh, waiting, busy, onReply }: {
+  texts: AgentTestText[]; onRefresh: () => void; waiting: boolean; busy: boolean; onReply: (body: string) => void;
+}) {
   return (
     <View style={s.test}>
       <View style={s.testHead}>
@@ -199,16 +214,24 @@ function TestTexts({ texts, onRefresh }: { texts: AgentTestText[]; onRefresh: ()
       </View>
       {texts.length === 0
         ? <ThemedText style={s.testBody}>What your person would get shows up here.</ThemedText>
-        : texts.slice(0, 3).map((t) => (
-          <View key={t.at} style={s.testText}>
-            <ThemedText style={s.testMeta}>To {formatUsPhone(usPhoneDigits(t.to))} · {new Date(t.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</ThemedText>
-            <ThemedText style={s.testBody}>
-              {t.body.split(/(https?:\/\/\S+)/).map((part, i) => (/^https?:\/\//.test(part)
-                ? <ThemedText key={i} style={s.testLink} onPress={() => Linking.openURL(part)}>{part}</ThemedText>
-                : part))}
+        : texts.slice(0, 4).map((t) => (
+          <View key={`${t.at}-${t.from_them ? 'in' : 'out'}`} style={[s.bubble, t.from_them && s.bubbleThem]}>
+            <ThemedText style={s.testMeta}>
+              {t.from_them ? 'They replied' : `To ${formatUsPhone(usPhoneDigits(t.to))}`} · {new Date(t.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
             </ThemedText>
+            <ThemedText style={s.testBody}>{t.body}</ThemedText>
           </View>
         ))}
+      {waiting && (
+        <View style={s.row}>
+          <TouchableOpacity style={s.testButton} onPress={() => onReply('YES')} disabled={busy}>
+            <ThemedText style={s.testButtonText}>Reply YES as them</ThemedText>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.testButton} onPress={() => onReply('STOP')} disabled={busy}>
+            <ThemedText style={s.testButtonText}>Reply STOP</ThemedText>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }
@@ -221,9 +244,8 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   title: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   muted: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#6B7280' },
-  body: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppins, color: '#374151' },
+  body: { fontSize: 12.5, lineHeight: 18, fontFamily: Fonts.poppins, color: '#374151' },
   hint: { fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppins, color: '#9CA3AF' },
-  warn: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppinsMedium, color: '#B45309' },
   error: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsMedium, color: '#DC2626' },
   form: { gap: 10 },
   input: {
@@ -233,26 +255,29 @@ const s = StyleSheet.create({
   phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   prefix: { borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 10 },
   prefixText: { fontSize: 14, lineHeight: 19, color: '#111827' },
-  codeInput: { fontSize: 22, lineHeight: 28, letterSpacing: 8, textAlign: 'center', fontFamily: Fonts.poppinsSemiBold },
   button: { backgroundColor: '#FFCE48', borderRadius: 12, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', minHeight: 46 },
   buttonOff: { opacity: 0.6 },
   buttonText: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   link: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#2563EB' },
   linkDanger: { color: '#DC2626' },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F9FAFB', borderRadius: 14, padding: 10 },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#FEF3C7', alignItems: 'center', justifyContent: 'center' },
+  avatarWaiting: { backgroundColor: '#FFFBEB' },
   avatarText: { fontSize: 15, lineHeight: 20, fontFamily: Fonts.poppinsSemiBold, color: '#92400E' },
   personName: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
-  confirmedRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  confirmed: { fontSize: 12, lineHeight: 16, fontFamily: Fonts.poppinsMedium, color: '#15803D' },
+  stateRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  agreed: { fontSize: 12, lineHeight: 16, fontFamily: Fonts.poppinsMedium, color: '#15803D' },
+  waiting: { fontSize: 12, lineHeight: 16, fontFamily: Fonts.poppinsMedium, color: '#B45309' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   divider: { borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 10 },
   test: { backgroundColor: '#F5F3FF', borderRadius: 12, padding: 10, gap: 8 },
   testHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   testTitle: { flex: 1, fontSize: 12, lineHeight: 16, fontFamily: Fonts.poppinsSemiBold, color: '#6D28D9' },
-  testText: { gap: 2 },
+  bubble: { gap: 2, backgroundColor: '#fff', borderRadius: 10, padding: 8, marginRight: 24 },
+  bubbleThem: { backgroundColor: '#EDE9FE', marginRight: 0, marginLeft: 24 },
   testMeta: { fontSize: 11, lineHeight: 15, fontFamily: Fonts.poppinsMedium, color: '#7C3AED' },
   testBody: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#4C1D95' },
-  testLink: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#2563EB', textDecorationLine: 'underline' },
+  testButton: { flex: 1, borderRadius: 10, paddingVertical: 9, alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#DDD6FE' },
+  testButtonText: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#6D28D9' },
 });

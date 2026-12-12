@@ -10,6 +10,7 @@ import { useAppConfig } from '@/services/queries/app-config';
 import { RouteFollower, estimate, fromEncoded, haversineKm, progress, type LatLng, type Route } from '@/services/route';
 import { CancelJobModal } from '@/components/cancel-job-modal';
 import { DisputeModal } from '@/components/dispute-modal';
+import { NobodyHomeCard } from '@/components/nobody-home-card';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -1788,6 +1789,18 @@ export default function TrackProviderScreen() {
                   ], pickupPhotoUrl ? 1 : 0)}>
                   <Image source={{ uri: dropoffPhotoUrl }} style={styles.pickupPhoto} contentFit="cover" />
                 </TouchableOpacity>
+              )}
+
+              {/* Nobody will be home: offered before the provider arrives, then
+                  their photos in place of the code, and the pay waiting (§15). */}
+              {jobId && jobStatus !== 'CANCELLED' && jobStatus !== 'EXPIRED' && (
+                <NobodyHomeCard
+                  jobId={jobId}
+                  jobStatus={jobStatus}
+                  onReport={() => setIsDisputeModalVisible(true)}
+                  onPhotos={(photos, index) => photoViewer.open(photos, index)}
+                  onError={(title, message) => appAlert.show('error', title, message)}
+                />
               )}
 
               {/* The inspection report, to look over — until it's confirmed (§4). */}

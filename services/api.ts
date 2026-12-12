@@ -731,8 +731,10 @@ export interface AgentAutonomy {
   accept_quotes: boolean;
   contact_name: string | null;
   contact_phone: string | null;
-  /** The person confirmed their number with the code texted to them. */
+  /** The person replied YES to our text asking them. */
   contact_agreed: boolean;
+  /** Asked, no YES yet. */
+  contact_pending?: boolean;
   text_codes: boolean;
   has_card: boolean;
   /** A test server without texting: the app shows what the person would get. */
@@ -740,10 +742,33 @@ export interface AgentAutonomy {
 }
 
 /** A text a test server kept instead of sending (only the customer's own person's). */
+/** Nobody will be home: the proof in place of the code, and when the pay goes. */
+export interface NobodyHomeView {
+  since: string;
+  arrival_photo_url: string | null;
+  work_photos: string[];
+  /** The vision check of the after photos; null when it couldn't check. */
+  work_photos_related: boolean | null;
+  approved_at: string | null;
+  pay_release_at: string | null;
+}
+
+export interface NobodyHomeStatus {
+  available: boolean;
+  /** Why it can't be done with nobody home. */
+  reason: string | null;
+  /** Until the provider arrives. */
+  changeable: boolean;
+  on: boolean;
+  view: NobodyHomeView | null;
+}
+
 export interface AgentTestText {
   to: string;
   body: string;
   at: string;
+  /** Their reply (played on the test server), not a text to them. */
+  from_them?: boolean;
 }
 
 export interface AgentAutonomyUpdate {
@@ -1195,13 +1220,13 @@ export const SkoFyApi = {
     updateAutonomy: async (body: AgentAutonomyUpdate): Promise<AgentAutonomy> =>
       request('/customers/me/agent/autonomy', { method: 'PUT', body: JSON.stringify(body) }),
 
-    /** Texts their person a code; the customer types in what they read back. */
-    sendContactCode: async (name: string, phone: string): Promise<{ sent_to: string }> =>
-      request('/customers/me/agent/autonomy/contact/code', { method: 'POST', body: JSON.stringify({ name, phone }) }),
+    /** Texts their person asking; they count once they reply YES. */
+    askContact: async (name: string, phone: string): Promise<AgentAutonomy> =>
+      request('/customers/me/agent/autonomy/contact', { method: 'POST', body: JSON.stringify({ name, phone }) }),
 
-    /** The code their person read back: kept as confirmed. */
-    confirmContact: async (code: string): Promise<AgentAutonomy> =>
-      request('/customers/me/agent/autonomy/contact/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
+    /** On a test server: reply as their person would ("YES", "STOP"). */
+    testReply: async (body: string): Promise<AgentAutonomy> =>
+      request('/customers/me/agent/autonomy/test-reply', { method: 'POST', body: JSON.stringify({ body }) }),
 
     /** On a test server: the texts their person would have got. */
     testTexts: async (): Promise<AgentTestText[]> => request('/customers/me/agent/autonomy/test-texts'),
@@ -1543,6 +1568,17 @@ export const SkoFyApi = {
     /** What cancelling now would do with the visiting fee — shown before confirming. */
     cancelPreview: async (jobId: string): Promise<CancelPreview> =>
       request(`/jobs/${jobId}/cancel-preview`),
+
+    /** Nobody will be home (docs/AI_CUSTOMER_AGENT_DESIGN.md §15): can this job be done that way. */
+    nobodyHome: async (jobId: string): Promise<NobodyHomeStatus> => request(`/jobs/${jobId}/nobody-home`),
+
+    /** Turn it on (agreeing photos stand in for being there) or off, before the provider arrives. */
+    setNobodyHome: async (jobId: string, on: boolean, agreed: boolean): Promise<NobodyHomeStatus> =>
+      request(`/jobs/${jobId}/nobody-home`, { method: 'PUT', body: JSON.stringify({ on, agreed }) }),
+
+    /** The after photos look right: the provider is paid now, not after the hold. */
+    approveNobodyHomeWork: async (jobId: string): Promise<NobodyHomeStatus> =>
+      request(`/jobs/${jobId}/nobody-home/approve`, { method: 'POST' }),
 
     /** The provider's inspection report: "Yes, it's done" or "Not done yet". */
     respondToInspection: async (jobId: string, done: boolean) =>

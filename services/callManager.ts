@@ -589,7 +589,7 @@ async function showChatMessageNotification(jobId: string, title: string, body: s
   });
 }
 
-type JobUpdateRoute = '/applicants' | '/my-jobs' | '/track-provider' | '/chat' | '/edit-job' | '/account-standing' | '/job-history' | '/regular-bookings' | '/terms';
+type JobUpdateRoute = '/applicants' | '/my-jobs' | '/track-provider' | '/chat' | '/edit-job' | '/account-standing' | '/job-history' | '/regular-bookings' | '/terms' | '/agent';
 
 /** Pushes that update a job the customer is following, and where a tap
  * opens — one list for the background and foreground listeners. */
@@ -638,8 +638,10 @@ const JOB_UPDATE_ROUTES: Record<string, JobUpdateRoute> = {
   // accepted / left them a quote (docs/AI_CUSTOMER_AGENT_DESIGN.md §13).
   agent_hired: '/track-provider',
   agent_quote: '/track-provider',
-  // Their trusted person said they're at the door, or hasn't answered (§14).
+  // Their person hasn't given the code yet, or let the provider in (§14).
   agent_door: '/track-provider',
+  // Their person said yes, or stopped our texts: the agent's settings.
+  agent_person: '/agent',
 };
 
 /** Where a job update opens — the same for a tapped push and a row in the
