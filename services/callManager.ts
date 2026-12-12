@@ -638,6 +638,8 @@ const JOB_UPDATE_ROUTES: Record<string, JobUpdateRoute> = {
   // accepted / left them a quote (docs/AI_CUSTOMER_AGENT_DESIGN.md §13).
   agent_hired: '/track-provider',
   agent_quote: '/track-provider',
+  // Their trusted person said they're at the door, or hasn't answered (§14).
+  agent_door: '/track-provider',
 };
 
 /** Where a job update opens — the same for a tapped push and a row in the

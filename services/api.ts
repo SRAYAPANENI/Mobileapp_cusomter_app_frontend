@@ -731,9 +731,19 @@ export interface AgentAutonomy {
   accept_quotes: boolean;
   contact_name: string | null;
   contact_phone: string | null;
+  /** The person confirmed their number with the code texted to them. */
   contact_agreed: boolean;
   text_codes: boolean;
   has_card: boolean;
+  /** A test server without texting: the app shows what the person would get. */
+  test_texts?: boolean;
+}
+
+/** A text a test server kept instead of sending (only the customer's own person's). */
+export interface AgentTestText {
+  to: string;
+  body: string;
+  at: string;
 }
 
 export interface AgentAutonomyUpdate {
@@ -1184,6 +1194,17 @@ export const SkoFyApi = {
 
     updateAutonomy: async (body: AgentAutonomyUpdate): Promise<AgentAutonomy> =>
       request('/customers/me/agent/autonomy', { method: 'PUT', body: JSON.stringify(body) }),
+
+    /** Texts their person a code; the customer types in what they read back. */
+    sendContactCode: async (name: string, phone: string): Promise<{ sent_to: string }> =>
+      request('/customers/me/agent/autonomy/contact/code', { method: 'POST', body: JSON.stringify({ name, phone }) }),
+
+    /** The code their person read back: kept as confirmed. */
+    confirmContact: async (code: string): Promise<AgentAutonomy> =>
+      request('/customers/me/agent/autonomy/contact/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
+
+    /** On a test server: the texts their person would have got. */
+    testTexts: async (): Promise<AgentTestText[]> => request('/customers/me/agent/autonomy/test-texts'),
 
     /** What it did alone on this job (null: nothing). */
     jobAction: async (jobId: string): Promise<AgentJobAction | null> => request(`/jobs/${jobId}/agent/action`),

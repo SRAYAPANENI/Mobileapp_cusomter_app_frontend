@@ -3,9 +3,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentAutonomy, AgentAutonomyUpdate, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
-import { Check, CreditCard, KeyRound, ShieldCheck, Undo2, Wallet } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
+import { CreditCard, ShieldCheck, Undo2, Wallet } from 'lucide-react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { AgentTrustedContact } from './agent-trusted-contact';
 import { money, setAutonomy } from './use-autonomy';
 
 const UNDO_CHOICES = [0, 5, 10, 30];
@@ -13,7 +14,8 @@ const MAX_LIMIT = 5000;
 
 // What the agent may do alone (docs/AI_CUSTOMER_AGENT_DESIGN.md §13): its money
 // limits, the undo window after it hires, quotes, and someone who gets a job's
-// code. Held until "Save", like the rest of the settings.
+// code (agent-trusted-contact.tsx). Held until "Save", like the rest of the
+// settings — but for confirming that person, which is kept as it happens.
 
 interface Draft {
   perJob: string;
@@ -21,8 +23,8 @@ interface Draft {
   undo: number;
   quotes: boolean;
   contactName: string;
+  /** Their confirmed number (E.164), or a saved one still to confirm; '' for none. */
   contactPhone: string;
-  agreed: boolean;
   textCodes: boolean;
 }
 
@@ -31,7 +33,7 @@ const asText = (v: string | null) => (v == null ? '' : String(Number(v)));
 const draftOf = (a: AgentAutonomy): Draft => ({
   perJob: asText(a.per_job_limit), monthly: asText(a.monthly_limit), undo: a.undo_minutes,
   quotes: a.accept_quotes, contactName: a.contact_name ?? '', contactPhone: a.contact_phone ?? '',
-  agreed: a.contact_agreed, textCodes: a.text_codes,
+  textCodes: a.text_codes,
 });
 
 const amount = (text: string): number | null => {
@@ -40,13 +42,15 @@ const amount = (text: string): number | null => {
 };
 
 /** What's wrong before it's sent, in words the customer can act on. */
-function problemWith(d: Draft): string | null {
+function problemWith(d: Draft, saved: AgentAutonomy): string | null {
   const perJob = amount(d.perJob);
   const monthly = amount(d.monthly);
   if ((d.perJob.trim() && perJob == null) || (d.monthly.trim() && monthly == null)) return 'Enter the limits in dollars.';
   if ((perJob ?? 0) > MAX_LIMIT || (monthly ?? 0) > MAX_LIMIT) return `Limits go up to $${MAX_LIMIT.toLocaleString()}.`;
   if (perJob != null && monthly != null && perJob > monthly) return "The limit per job can't be more than the limit a month.";
-  if (d.textCodes && !(d.contactPhone.trim() && d.agreed)) return "Add their number and confirm they agreed to get texts.";
+  if (d.textCodes && !(d.contactPhone && d.contactPhone === saved.contact_phone && saved.contact_agreed)) {
+    return 'Confirm their number first.';
+  }
   return null;
 }
 
@@ -55,22 +59,39 @@ export type AutonomyDraft = ReturnType<typeof useAutonomyDraft>;
 export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
   const [draft, setDraft] = useState<Draft | null>(autonomy ? draftOf(autonomy) : null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setDraft(autonomy ? draftOf(autonomy) : null); setError(null); }, [autonomy]);
-
   const saved = useMemo(() => (autonomy ? draftOf(autonomy) : null), [autonomy]);
+  // New from the server (saved, or their person confirmed): what they changed
+  // and haven't saved stays, the rest is taken as it now is.
+  const savedBefore = useRef(saved);
+  useEffect(() => {
+    const before = savedBefore.current;
+    savedBefore.current = saved;
+    setDraft((d) => {
+      if (!d || !before || !saved) return saved;
+      const next = { ...saved };
+      (Object.keys(d) as (keyof Draft)[]).forEach((k) => { if (d[k] !== before[k]) (next as any)[k] = d[k]; });
+      return next;
+    });
+    setError(null);
+  }, [saved]);
   const dirty = !!draft && !!saved && JSON.stringify(draft) !== JSON.stringify(saved);
   const set = (patch: Partial<Draft>) => { setDraft((d) => (d ? { ...d, ...patch } : d)); setError(null); };
   const undo = () => { setDraft(saved); setError(null); };
+  /** Their person was confirmed: kept already, so the draft takes it as saved. */
+  const adoptContact = (kept: AgentAutonomy) => {
+    setDraft((d) => (d ? { ...d, contactName: kept.contact_name ?? '', contactPhone: kept.contact_phone ?? '', textCodes: kept.text_codes } : d));
+    setAutonomy(kept);
+  };
 
   /** Saves if changed. Throws with the reason, shown under the section. */
   const save = async (): Promise<AgentAutonomy | null> => {
-    if (!draft || !dirty) return null;
-    const problem = problemWith(draft);
+    if (!draft || !dirty || !autonomy) return null;
+    const problem = problemWith(draft, autonomy);
     if (problem) { setError(problem); throw new Error(problem); }
     const body: AgentAutonomyUpdate = {
       per_job_limit: amount(draft.perJob), monthly_limit: amount(draft.monthly), undo_minutes: draft.undo,
       accept_quotes: draft.quotes, contact_name: draft.contactName.trim() || null,
-      contact_phone: draft.contactPhone.trim() || null, contact_agreed: draft.agreed, text_codes: draft.textCodes,
+      contact_phone: draft.contactPhone || null, contact_agreed: autonomy.contact_agreed, text_codes: draft.textCodes,
     };
     try {
       const kept = await SkoFyApi.agent.updateAutonomy(body);
@@ -82,7 +103,7 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
     }
   };
 
-  return { autonomy, draft, set, dirty, undo, save, error };
+  return { autonomy, draft, set, dirty, undo, save, error, adoptContact };
 }
 
 /** What it may do alone: limits, undo, quotes, someone at home. Shown under
@@ -167,35 +188,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
         </View>
       </View>
 
-      <View style={s.card}>
-        <View style={s.head}>
-          <KeyRound size={18} color="#111827" />
-          <View style={{ flex: 1 }}>
-            <ThemedText style={s.title}>Someone at home</ThemedText>
-            <ThemedText style={s.muted}>
-              {"Your agent never answers a job's code — it proves someone you trust is there. Name a person and they're texted the code when the provider arrives."}
-            </ThemedText>
-          </View>
-        </View>
-        <TextInput style={s.input} value={draft.contactName} onChangeText={(t) => set({ contactName: t })}
-          placeholder="Their name" placeholderTextColor="#9CA3AF" maxLength={80} editable={!disabled}
-          accessibilityLabel="Their name" />
-        <TextInput style={s.input} value={draft.contactPhone} onChangeText={(t) => set({ contactPhone: t, agreed: false })}
-          placeholder="Their mobile number" placeholderTextColor="#9CA3AF" keyboardType="phone-pad" maxLength={20}
-          editable={!disabled} accessibilityLabel="Their mobile number" />
-        <TouchableOpacity style={s.agree} onPress={() => set({ agreed: !draft.agreed })} disabled={disabled}
-          accessibilityRole="checkbox" accessibilityState={{ checked: draft.agreed }}>
-          <View style={[s.box, draft.agreed && s.boxOn]}>{draft.agreed && <Check size={13} color="#111827" />}</View>
-          <ThemedText style={s.agreeText}>They agreed to get texts from Dodorez about my jobs.</ThemedText>
-        </TouchableOpacity>
-        <View style={[s.switchRow, s.divider]}>
-          <ThemedText style={[s.title, { flex: 1 }]}>{"Text them every job's code"}</ThemedText>
-          <Switch value={draft.textCodes} onValueChange={(v) => set({ textCodes: v })}
-            disabled={disabled || !(draft.contactPhone.trim() && draft.agreed)}
-            trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Text them every job's code" />
-        </View>
-        <ThemedText style={s.hint}>{"Or choose job by job, from each job's card."}</ThemedText>
-      </View>
+      <AgentTrustedContact a={a} disabled={disabled} />
       {error && <ThemedText style={s.error}>{error}</ThemedText>}
     </View>
   );
@@ -224,7 +217,6 @@ const s = StyleSheet.create({
   },
   head: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  divider: { borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 10 },
   title: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   muted: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#6B7280' },
   hint: { fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppins, color: '#9CA3AF' },
@@ -246,12 +238,4 @@ const s = StyleSheet.create({
   chip: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5E7EB' },
   chipOn: { borderColor: '#111827', backgroundColor: '#FEF3C7' },
   chipText: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
-  input: {
-    borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10,
-    fontSize: 13.5, lineHeight: 19, fontFamily: Fonts.poppins, color: '#111827',
-  },
-  agree: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  box: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: '#9CA3AF', alignItems: 'center', justifyContent: 'center' },
-  boxOn: { borderColor: '#111827', backgroundColor: '#FFCE48' },
-  agreeText: { flex: 1, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppins, color: '#374151' },
 });
