@@ -109,6 +109,20 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
   return { autonomy, draft, set, dirty, undo, save, error, adoptContact };
 }
 
+/** Letting providers in — someone at home, nobody home — without the spending
+ *  limits: shown under the main choice while it only suggests. These are
+ *  about the door, not money, so they're never hidden while the agent is on. */
+export function AgentHomeAccess({ a, disabled }: { a: AutonomyDraft; disabled?: boolean }) {
+  const { autonomy, draft, error } = a;
+  if (!autonomy?.available || !draft) return null;
+  return (
+    <View style={s.wrap}>
+      <AgentTrustedContact a={a} disabled={disabled} />
+      {error && <ThemedText style={s.error}>{error}</ThemedText>}
+    </View>
+  );
+}
+
 /** What it may do alone: limits, undo, quotes, someone at home. Shown under
  *  the main choice while "Book for me" is in use anywhere. */
 export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft; handsOff: number; disabled?: boolean }) {

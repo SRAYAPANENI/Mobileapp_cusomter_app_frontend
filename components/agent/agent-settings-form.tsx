@@ -93,8 +93,10 @@ export function useAgentDraft({ settings, openJobs, onSaved, onMessage }: DraftP
 // limits right under it; then how it weighs people; then, folded away, the
 // kinds of job set differently. Each job can also be paused or given its own
 // patience and limit, from its card.
-export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot }: {
+export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot, homeSlot }: {
   d: AgentDraft; handsOffAvailable?: boolean;
+  /** Someone at home / nobody home, alone: shown in place of the limits while it only suggests. */
+  homeSlot?: React.ReactNode;
   /** The spending limits, shown under the main choice while it books anywhere. */
   limitsSlot?: React.ReactNode;
 }) {
@@ -156,7 +158,7 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot }: 
               text="It hires the best applicant and pays from your saved card — never past your limits. You can undo it." />
           </View>
           <ThemedText style={s.hint}>For every kind of job. You can set some differently at the bottom.</ThemedText>
-          {booksAnywhere(draft) && limitsSlot}
+          {booksAnywhere(draft) ? limitsSlot : homeSlot}
         </>
       )}
       {draft.enabled && !handsOffAvailable && (
