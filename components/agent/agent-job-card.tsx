@@ -9,6 +9,7 @@ import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-rea
 import { AgentJobControls } from './agent-job-controls';
 import { STAGES, STATE_LOOK, clockTime, progressOf, stageOf, timeLeft } from './agent-format';
 import { AgentOrb, OrbMood } from './agent-orb';
+import { AgentPickWhy } from './agent-pick-why';
 import { money, useAutonomy } from './use-autonomy';
 import { useNow } from './use-now';
 
@@ -111,6 +112,8 @@ export function AgentJobCard({ agent, index = 0, defaultPatience, onChanged, onE
           </View>
         )}
       </TouchableOpacity>
+
+      {agent.state === 'PICKED' && <AgentPickWhy jobId={agent.job_id} hideReason={!!agent.reason} />}
 
       {agent.hands_off && (
         <TouchableOpacity style={s.limitRow} onPress={() => setOpen(true)} accessibilityRole="button"

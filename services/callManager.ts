@@ -14,6 +14,7 @@ import { AppLock } from './appLock';
 import { stopAppConfigSocket } from './app-config-socket';
 import { applyAgentStatus, entryFromPush, removeAgentJob } from './agentBoard';
 import { forgetRatingSkipped } from './ratingReminders';
+import { clearJobTracker, showJobTracker } from './jobTracker';
 import { openJobScreen } from './jobScreens';
 import { isScreenInFront, openScreen } from './openScreens';
 
@@ -692,6 +693,20 @@ function openAgentNotification(data: Record<string, any> | undefined, actionId?:
   return false;
 }
 
+// A job leaving the hired steps: back to applicants, cancelled, expired.
+const UNTRACK = ['job_reopened', 'job_cancelled', 'job_expired'];
+
+/** A push about a hired job becomes its one live notification (services/jobTracker.ts).
+ *  True when it did — the caller shows nothing else. The hiring agent's line for
+ *  that job goes too: it's hired. */
+async function trackJob(data: Record<string, any> | undefined): Promise<boolean> {
+  const jobId = data?.job_id as string | undefined;
+  if (jobId && !data?.track_steps && UNTRACK.includes(String(data?.type))) await clearJobTracker(jobId);
+  if (!(await showJobTracker(data))) return false;
+  if (jobId) await removeAgentJob(jobId).catch(() => {});
+  return true;
+}
+
 function openJobUpdate(jobId: string, route: string) {
   // No job (Terms, Regular bookings, Account standing): the screen itself.
   safeNavigate(() => (jobId ? openJobScreen(route, jobId) : router.push(route as any)));
@@ -831,6 +846,14 @@ export function registerSpeakerHandler(fn: (() => void) | null) {
 }
 
 function handleNotifeeEvent(type: EventType, detail: any) {
+  // A job's tracker (services/jobTracker.ts): its screen; it stays while the job's going.
+  const trackerJobId = detail.notification?.data?.trackerJobId as string | undefined;
+  if (trackerJobId && (type === EventType.PRESS || type === EventType.ACTION_PRESS)) {
+    openJobUpdate(trackerJobId, '/track-provider');
+    if (!detail.notification?.data?.trackerLive && detail.notification?.id) notifee.cancelNotification(detail.notification.id);
+    return;
+  }
+
   const missedJobId = detail.notification?.data?.missedCallJobId as string | undefined;
   if (missedJobId && (type === EventType.PRESS || type === EventType.ACTION_PRESS)) {
     openChatForMissedCall(missedJobId, (detail.notification?.data?.callerName as string) || '');
@@ -957,6 +980,12 @@ export async function handleInitialNotification(): Promise<boolean> {
       return true;
     }
     if (openAgentNotification(initial.notification?.data, initial.pressAction?.id)) return true;
+    const trackerJobId = initial.notification?.data?.trackerJobId as string | undefined;
+    if (trackerJobId) {
+      openJobUpdate(trackerJobId, '/track-provider');
+      if (!initial.notification?.data?.trackerLive && initial.notification?.id) notifee.cancelNotification(initial.notification.id);
+      return true;
+    }
     const jobUpdateJobId = initial.notification?.data?.jobUpdateJobId as string | undefined;
     const jobUpdateRoute = initial.notification?.data?.jobUpdateRoute as string | undefined;
     if (jobUpdateJobId || jobUpdateRoute) {
@@ -1545,6 +1574,7 @@ export function registerBackgroundHandler() {
       handleCallCancelled(remoteMessage.data.job_id as string, (remoteMessage.data.caller_name as string) || 'them');
       return;
     }
+    if (await trackJob(remoteMessage.data)) return;
     if (remoteMessage.data?.type === 'job_started') {
       await showJobStartedNotification(
         remoteMessage.data.job_id as string,
@@ -1775,6 +1805,7 @@ export function initCallManager() {
       handleCallCancelled(remoteMessage.data.job_id as string, (remoteMessage.data.caller_name as string) || 'them');
       return;
     }
+    if (await trackJob(remoteMessage.data)) return;
     if (remoteMessage.data?.type === 'job_started') {
       await showJobStartedNotification(
         remoteMessage.data.job_id as string,

@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { AgentOrb } from './agent-orb';
+import { AgentPickWhy } from './agent-pick-why';
 import { money, useAutonomy } from './use-autonomy';
 import { useNow } from './use-now';
 
@@ -95,6 +96,7 @@ export function AgentHirePanel({ jobId, status, onChanged, onMessage }: Props) {
           </View>
         </View>
       )}
+      {action && action.status === 'DONE' && <AgentPickWhy jobId={jobId} />}
       {canUndo && (
         <TouchableOpacity style={s.undo} onPress={undo} disabled={!!busy} accessibilityRole="button"
           accessibilityLabel="Undo the agent's hire">

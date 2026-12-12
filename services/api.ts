@@ -905,6 +905,45 @@ export interface AgentJobLimit {
   samples: number;
 }
 
+/** Why the agent chose who it chose (§17): its reason, and how they compared
+ *  with everyone it weighed — counted from what it was shown, not guessed. */
+export interface AgentPickWhy {
+  provider_name: string | null;
+  hired: boolean;
+  by_agent: boolean;
+  reason: string;
+  decided_at: string;
+  weighed: number | null;
+  points: { key: string; text: string; tone: 'BEST' | 'GOOD' | 'NOTE' }[];
+  checked: string[];
+  others: { rating: number | null; reviews: number; jobs_done: number; price: number | null; miles: number | null }[];
+}
+
+/** A job where the agent's pick was hired (§17). */
+export interface AgentHire {
+  job_id: string;
+  title: string;
+  status: string;
+  hired_at: string | null;
+  provider_name: string | null;
+  /** True: the agent hired alone. False: they tapped Hire on its pick. */
+  by_agent: boolean;
+  /** The job's steps and where it is (as its lock-screen tracker shows). */
+  steps: string[];
+  at: number;
+  /** What the agent is doing on it now (app/domain/agent_after_hire.py). */
+  headline: string;
+  detail: string | null;
+  mood: 'WORKING' | 'WAITING' | 'NEEDS_YOU' | 'DONE' | 'STOPPED';
+}
+
+/** What the professions they book usually cost nearby, and a per-job limit
+ *  that lets the agent hire most applicants (§17). */
+export interface AgentBudgetGuide {
+  professions: { profession: string; basis: 'JOBS' | 'HOURLY'; low: string; high: string; samples: number }[];
+  suggested_per_job: string | null;
+}
+
 /** Several skills charged by time, nearby (price_guide several_skills_guide). */
 export interface SeveralSkillsGuide extends PriceRange { unit: 'HOUR' | 'DAY' | 'NIGHT'; providers: number; sets_price: string | null }
 
@@ -1275,6 +1314,16 @@ export const SkoFyApi = {
 
     /** On a test server: the texts their person would have got. */
     testTexts: async (): Promise<AgentTestText[]> => request('/customers/me/agent/autonomy/test-texts'),
+
+    /** Why it chose who it chose on this job (null: no pick standing). */
+    why: async (jobId: string): Promise<AgentPickWhy | null> => request(`/jobs/${jobId}/agent/why`),
+
+    /** Their latest jobs where its pick was hired. */
+    hires: async (): Promise<AgentHire[]> => request('/customers/me/agent/hires'),
+
+    /** What jobs usually cost around them, for setting its budget. */
+    budgetGuide: async (lat?: number, lng?: number): Promise<AgentBudgetGuide> =>
+      request(`/customers/me/agent/budget-guide${lat != null && lng != null ? `?lat=${lat}&lng=${lng}` : ''}`),
 
     /** What it did alone on this job (null: nothing). */
     jobAction: async (jobId: string): Promise<AgentJobAction | null> => request(`/jobs/${jobId}/agent/action`),

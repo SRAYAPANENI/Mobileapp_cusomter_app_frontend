@@ -52,6 +52,7 @@ import { TipSheet } from '@/components/tip-sheet';
 import { QuoteGuide } from '@/components/price-guide-note';
 import type { OffAppAnswer } from '@/components/off-app-question';
 import { alreadyRated, isRatingSkipped, markRatingSkipped, markRatingSubmitted, ratingStillOwed } from '@/services/ratingReminders';
+import { loadJobFacts } from '@/services/jobFacts';
 import { CheckoutSheet } from '@/components/checkout-sheet';
 import { GoodsHoldCard, PickupCodeEditor, goodsReceiptLine } from '@/components/pickup-tracking';
 import { useHirePayment } from '@/hooks/use-hire-payment';
@@ -497,6 +498,8 @@ export default function TrackProviderScreen() {
   useEffect(() => {
     if (!jobId || !finished || ratingOwed !== null) return;
     let cancelled = false;
+    // The rating form's facts, fetched now so it opens with them.
+    void loadJobFacts(jobId);
     void ratingStillOwed(jobId).then((owed) => {
       if (cancelled) return;
       setRatingOwed(owed);

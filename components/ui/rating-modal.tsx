@@ -5,7 +5,8 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { ThemedText } from '../themed-text';
 import { Fonts } from '@/constants/theme';
 import { Star, CheckCircle2, ShieldCheck, AlertTriangle, Info } from 'lucide-react-native';
-import { SkoFyApi, type JobFact } from '@/services/api';
+import { type JobFact } from '@/services/api';
+import { loadJobFacts, peekJobFacts } from '@/services/jobFacts';
 import { NO_OFF_APP_ANSWER, OffAppAnswer, OffAppQuestion } from '@/components/off-app-question';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -71,14 +72,13 @@ export function RatingModal({ visible, jobId, onClose, onSubmit, providerName, o
 
   // What Dodorez checked on this job — facts to rate by, never a rating.
   // Nothing is shown when there are none or they can't be loaded.
-  const [facts, setFacts] = useState<JobFact[]>([]);
+  // Usually fetched already by the job's screen (services/jobFacts.ts).
+  const [facts, setFacts] = useState<JobFact[]>(() => peekJobFacts(jobId) ?? []);
   useEffect(() => {
     if (!visible || !jobId) return;
     let cancelled = false;
-    setFacts([]);
-    SkoFyApi.jobs.facts(jobId)
-      .then((r) => { if (!cancelled) setFacts(Array.isArray(r?.facts) ? r.facts : []); })
-      .catch(() => {});
+    setFacts(peekJobFacts(jobId) ?? []);
+    loadJobFacts(jobId).then((f) => { if (!cancelled) setFacts(f); });
     return () => { cancelled = true; };
   }, [visible, jobId]);
 

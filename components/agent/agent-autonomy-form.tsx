@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { CreditCard, ShieldCheck, Undo2, Wallet } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { AgentBudgetHint } from './agent-budget-hint';
 import { AgentTrustedContact } from './agent-trusted-contact';
 import { money, setAutonomy } from './use-autonomy';
 
@@ -152,6 +153,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
           <LimitField label="Usual per job" value={draft.perJob} onChange={(t) => set({ perJob: t })} disabled={disabled} />
           <LimitField label="A month" value={draft.monthly} onChange={(t) => set({ monthly: t })} disabled={disabled} />
         </View>
+        <AgentBudgetHint perJob={draft.perJob} onUse={(v) => set({ perJob: v })} disabled={disabled} />
         {monthly != null && (
           <View style={s.meterWrap} accessibilityLabel={`${money(spent)} of ${money(monthly)} used this month`}>
             <View style={s.meter}><View style={[s.meterFill, { width: `${Math.round(used * 100)}%` }, used > 0.85 && s.meterHigh]} /></View>

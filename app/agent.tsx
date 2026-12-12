@@ -1,6 +1,7 @@
 import { useAppAlert } from '@/components/app-alert';
 import { AgentJobCard } from '@/components/agent/agent-job-card';
 import { AgentOrb, OrbMood } from '@/components/agent/agent-orb';
+import { AgentRecentHires } from '@/components/agent/agent-recent-hires';
 import { AgentAutonomyForm, AgentHomeAccess, useAutonomyDraft } from '@/components/agent/agent-autonomy-form';
 import { AgentSaveBar, AgentSettingsForm, booksAnywhere, useAgentDraft } from '@/components/agent/agent-settings-form';
 import { money, useAutonomy } from '@/components/agent/use-autonomy';
@@ -181,7 +182,7 @@ export default function AgentScreen() {
             ))}
           </View>
 
-          {tab === 'jobs' ? (
+          {tab === 'jobs' ? (<>{
             jobs.length === 0 ? (
               <Animated.View entering={FadeIn} style={s.empty}>
                 <AgentOrb size={48} mood="idle" />
@@ -196,8 +197,9 @@ export default function AgentScreen() {
                   onChanged={replaceJob}
                   onError={(m) => appAlert.show('error', 'Not changed', m)} />
               ))
-            )
-          ) : (
+            )}
+            <AgentRecentHires />
+          </>) : (
             <>
               <AgentSettingsForm d={draft} handsOffAvailable={handsOffAvailable}
                 limitsSlot={<AgentAutonomyForm a={autonomyDraft} disabled={draft.saving} handsOff={booksAnywhere(draft.draft) ? 1 : 0} />}
