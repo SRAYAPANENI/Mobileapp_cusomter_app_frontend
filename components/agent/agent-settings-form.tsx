@@ -3,7 +3,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentPatience, AgentProfessionMode, AgentSettings, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
-import { Check, ChevronDown, ChevronUp, Hand, RefreshCw, Zap } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp, Hand, Plus, RefreshCw, Search, X, Zap } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
@@ -99,7 +99,13 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot }: 
   limitsSlot?: React.ReactNode;
 }) {
   const { draft, set, saving, refusal, settings } = d;
-  const professions = settings.professions ?? [];
+  // Kinds added here from the whole list, before any job of theirs was posted:
+  // shown until left, and kept by the server once set differently.
+  const [added, setAdded] = useState<string[]>([]);
+  const professions = useMemo(() => {
+    const own = settings.professions ?? [];
+    return [...own, ...added.filter((p) => !own.includes(p))];
+  }, [settings.professions, added]);
   const [showKinds, setShowKinds] = useState(false);
   const modeOf = (name: string): AgentProfessionMode => draft.by_profession[name] ?? draft.default_mode;
   const different = professions.filter((p) => draft.by_profession[p] && draft.by_profession[p] !== draft.default_mode).length;
@@ -202,7 +208,7 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot }: 
       </View>
       <ThemedText style={s.hint}>New providers without reviews are still considered.</ThemedText>
 
-      {draft.enabled && professions.length > 0 && (
+      {draft.enabled && (
         <View style={[s.card, { marginTop: 10 }]}>
           <TouchableOpacity style={s.switchRow} onPress={() => setShowKinds((v) => !v)} accessibilityRole="button"
             accessibilityState={{ expanded: showKinds }}>
@@ -217,7 +223,9 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot }: 
           {showKinds && (
             <>
               <ThemedText style={[s.hint, s.kindsHint]}>
-                The kinds of job you’ve posted. Any other kind follows your choice above. Off: you choose yourself.
+                {professions.length
+                  ? 'The kinds of job you’ve posted. Any other kind follows your choice above. Off: you choose yourself.'
+                  : 'Every kind of job follows your choice above. Add one to set it differently. Off: you choose yourself.'}
               </ThemedText>
               {professions.map((name) => {
                 const mode = modeOf(name);
@@ -243,9 +251,94 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot }: 
                   </View>
                 );
               })}
+              <AddKind
+                shown={professions}
+                disabled={saving}
+                onAdd={(name) => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setAdded((prev) => [...prev, name]);
+                }}
+              />
             </>
           )}
         </View>
+      )}
+    </View>
+  );
+}
+
+/** "+ Add another kind of job": any profession, found by typing — so a kind
+ * can be set before the first job of it is posted. */
+function AddKind({ shown, disabled, onAdd }: { shown: string[]; disabled?: boolean; onAdd: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (!open || all) return;
+    let live = true;
+    setFailed(false);
+    SkoFyApi.skills.professions()
+      .then((list) => { if (live) setAll([...list].sort((a, b) => a.localeCompare(b))); })
+      .catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [open, all]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const left = (all ?? []).filter((p) => !shown.includes(p));
+    return (q ? left.filter((p) => p.toLowerCase().includes(q)) : left).slice(0, 8);
+  }, [all, shown, query]);
+
+  const close = () => { setOpen(false); setQuery(''); };
+
+  if (!open) {
+    return (
+      <TouchableOpacity style={[s.addKind, s.divider]} onPress={() => setOpen(true)} disabled={disabled}
+        accessibilityRole="button" accessibilityLabel="Add another kind of job">
+        <Plus size={16} color="#111827" />
+        <ThemedText style={s.addKindText}>Add another kind of job</ThemedText>
+      </TouchableOpacity>
+    );
+  }
+
+  return (
+    <View style={[s.modeRow, s.divider]}>
+      <View style={s.searchRow}>
+        <Search size={16} color="#9CA3AF" />
+        <TextInput
+          style={s.searchInput}
+          placeholder="Search, e.g. Plumber or Babysitter"
+          placeholderTextColor="#9CA3AF"
+          value={query}
+          onChangeText={setQuery}
+          autoFocus
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        <TouchableOpacity onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close search">
+          <X size={16} color="#6B7280" />
+        </TouchableOpacity>
+      </View>
+      {failed ? (
+        <TouchableOpacity onPress={() => { setFailed(false); setAll(null); }} style={s.searchNote}>
+          <ThemedText style={s.muted}>Couldn’t load the kinds of job. Tap to try again.</ThemedText>
+        </TouchableOpacity>
+      ) : !all ? (
+        <ActivityIndicator color="#6B7280" style={s.searchNote} />
+      ) : matches.length === 0 ? (
+        <ThemedText style={[s.muted, s.searchNote]}>
+          {query.trim() ? 'No kind of job matches that.' : 'Every kind of job is already listed.'}
+        </ThemedText>
+      ) : (
+        matches.map((name) => (
+          <TouchableOpacity key={name} style={s.match} onPress={() => { onAdd(name); close(); }}
+            accessibilityRole="button" accessibilityLabel={`Add ${name}`}>
+            <ThemedText style={s.profession} numberOfLines={1}>{name}</ThemedText>
+            <Plus size={16} color="#6B7280" />
+          </TouchableOpacity>
+        ))
       )}
     </View>
   );
@@ -356,6 +449,15 @@ const s = StyleSheet.create({
     paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, overflow: 'hidden',
   },
   modeRow: { paddingVertical: 12, gap: 8 },
+  addKind: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14 },
+  addKindText: { fontSize: 13.5, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
+  searchRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 44,
+    borderRadius: 12, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: '#fff',
+  },
+  searchInput: { flex: 1, paddingVertical: 8, fontSize: 14, fontFamily: Fonts.poppins, color: '#111827' },
+  searchNote: { paddingVertical: 10 },
+  match: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
   segment: { flexDirection: 'row', backgroundColor: '#F3F4F6', borderRadius: 12, padding: 3, gap: 3 },
   seg: { flex: 1, minHeight: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   segOn: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
