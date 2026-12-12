@@ -1,7 +1,7 @@
 import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
-import { AgentJobLimit, JobAgent, SkoFyApi } from '@/services/api';
+import { type AgentJobLimit as JobLimitInfo, JobAgent, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
 import { Sparkles, Wallet } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -22,7 +22,7 @@ const num = (v: string | null | undefined) => (v == null ? null : Number(v));
 // jobs like it cost nearby — that they take with one tap or change. Without
 // one, their default per job applies; the monthly limit always caps it.
 export function AgentJobLimit({ agent, onChanged, onError }: Props) {
-  const [info, setInfo] = useState<AgentJobLimit | null>(null);
+  const [info, setInfo] = useState<JobLimitInfo | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
 
