@@ -11,6 +11,7 @@ import { AlertTriangle } from 'lucide-react-native';
 
 import { Popup } from '@/components/popup';
 import { useButtonRowFit } from '@/hooks/use-button-row-fit';
+import { clearJobTracker } from '@/services/jobTracker';
 const PRE_HIRE_REASONS = [
   'Changed my mind',
   'Posted by mistake',
@@ -86,6 +87,8 @@ export function CancelJobModal({ visible, jobId, scenario = 'pre-hire', onClose,
     try {
       const finalReason = selectedReason === 'Other' ? otherReason : selectedReason;
       const result = await SkoFyApi.jobs.cancel(jobId, finalReason || 'No reason');
+      // No push comes for their own cancel: its lock-screen tracker goes now.
+      void clearJobTracker(jobId);
       setSelectedReason(null);
       setOtherReason('');
       onCancelled(result?.message ?? 'Job cancelled.');

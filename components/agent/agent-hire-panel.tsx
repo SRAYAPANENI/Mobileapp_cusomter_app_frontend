@@ -8,6 +8,7 @@ import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'r
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { AgentOrb } from './agent-orb';
 import { AgentPickWhy } from './agent-pick-why';
+import { clearJobTracker } from '@/services/jobTracker';
 import { money, useAutonomy } from './use-autonomy';
 import { useNow } from './use-now';
 
@@ -55,6 +56,8 @@ export function AgentHirePanel({ jobId, status, onChanged, onMessage }: Props) {
     setBusy('undo');
     try {
       const { reopened } = await SkoFyApi.agent.undoHire(jobId);
+      // Not hired any more: its lock-screen tracker goes.
+      void clearJobTracker(jobId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onMessage('success', 'Undone', `Refunded in full. ${reopened ? `${reopened} other applicant${reopened === 1 ? ' is' : 's are'} still there — ` : ''}your agent will only suggest on this job now.`);
       onChanged();

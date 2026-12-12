@@ -37,8 +37,10 @@ interface Tracked {
   jobTitle: string;
   provider: string;
   byAgent: boolean;
-  /** When the server read the job (ms) — an older read never replaces a newer one. */
+  /** When the server read the job (ms), and which hire it was (provider@hired_at):
+   *  pushes arrive out of order — see isOlder. */
   ver: number;
+  hire: string;
 }
 
 function read(data: Record<string, any> | undefined): Tracked | null {
@@ -58,6 +60,7 @@ function read(data: Record<string, any> | undefined): Tracked | null {
     provider: String(data.track_provider || ''),
     byAgent: data.track_agent === '1',
     ver: Number(data.track_ver) || 0,
+    hire: String(data.track_hire || ''),
   };
 }
 
@@ -77,6 +80,19 @@ function summaryOf(t: Tracked): string {
   return t.byAgent ? `Booked by your agent${who}` : `Dodorez${who}`;
 }
 
+/** Whether an update is behind the one shown. A different hire (the job was
+ *  reopened and someone else hired) always replaces it. Within one hire the
+ *  furthest step stands — an ending (done, cancelled, disputed) always moves
+ *  it on — and on the same step the later read. */
+export function isOlder(t: Pick<Tracked, 'hire' | 'at' | 'ver' | 'ended'>, shown: Record<string, any>): boolean {
+  if (!t.hire || String(shown.trackerHire || '') !== t.hire) return false;
+  if (shown.trackerEnded && !t.ended) return true;
+  if (t.ended && !shown.trackerEnded) return false;
+  const shownAt = Number(shown.trackerAt);
+  if (Number.isFinite(shownAt) && t.at !== shownAt) return t.at < shownAt;
+  return !!t.ver && Number(shown.trackerVer) > t.ver;
+}
+
 /** A push about a hired job: draw its tracker. False when it isn't one (or
  *  not on Android) — the caller shows the push as before. */
 export async function showJobTracker(data: Record<string, any> | undefined): Promise<boolean> {
@@ -84,10 +100,10 @@ export async function showJobTracker(data: Record<string, any> | undefined): Pro
   const t = read(data);
   if (!t) return false;
   try {
-    // Pushes can arrive out of order: one read before what's shown is old news.
+    // Pushes can arrive out of order: one behind what's shown is old news.
     const shown = (await notifee.getDisplayedNotifications())
       .find((n) => n.id === trackerId(t.jobId))?.notification?.data;
-    if (t.ver && Number(shown?.trackerVer) > t.ver) return true;
+    if (shown && isOlder(t, shown)) return true;
     await notifee.createChannel({
       id: CHANNEL, name: 'Job progress', importance: AndroidImportance.HIGH,
       visibility: AndroidVisibility.PUBLIC,
@@ -103,7 +119,10 @@ export async function showJobTracker(data: Record<string, any> | undefined): Pro
       title: t.title,
       subtitle: t.jobTitle,
       body: t.body || steps,
-      data: { trackerJobId: t.jobId, trackerLive: live ? '1' : '', trackerVer: String(t.ver) },
+      data: {
+        trackerJobId: t.jobId, trackerLive: live ? '1' : '', trackerVer: String(t.ver),
+        trackerHire: t.hire, trackerAt: String(t.at), trackerEnded: t.ended,
+      },
       android: {
         channelId: CHANNEL,
         category: AndroidCategory.PROGRESS,
