@@ -53,7 +53,7 @@ export function AgentQuietHours({ disabled }: { disabled?: boolean }) {
         <View style={{ flex: 1 }}>
           <ThemedText style={s.title}>Quiet hours</ThemedText>
           <ThemedText style={s.muted}>
-            Picks and updates wait, then come as one summary. A provider waiting on you at a job still reaches you.
+            Picks and updates wait, then come as one summary — a hire made overnight can still be undone once you see it. A provider waiting on you at a job still reaches you.
           </ThemedText>
         </View>
       </View>
