@@ -19,7 +19,7 @@ import {
   XCircle
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Keyboard, Linking, Platform, StyleSheet, TouchableOpacity, Vibration, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, FlatList, Keyboard, Linking, Platform, StyleSheet, TouchableOpacity, Vibration, View } from 'react-native';
 import { TextInput } from '@/components/scaled-text';
 import { OffAppNote } from '@/components/off-app-note';
 import type { OffAppAnswer } from '@/components/off-app-question';
@@ -89,7 +89,7 @@ interface ChatMessage {
   // Written by the provider's business (owner or dispatcher), not the person
   // doing the job — "Sumanth · ABC Plumbing".
   sender_label?: string | null;
-  // Your agent answered for you, from your house notes (AI_CUSTOMER_AGENT_DESIGN §18).
+  // Your agent replied for you: from your notes or the job, an arrival, or a question passed on (AI_CUSTOMER_AGENT_DESIGN §18, §20).
   by_agent?: boolean;
 }
 
@@ -852,6 +852,12 @@ export default function ChatScreen() {
           const data = JSON.parse(event.data);
           if (data.type === 'chat_message') {
             setMessages(prev => [...prev, data.payload]);
+            // Shown to them on this open screen: read — the sender's ticks are right,
+            // and their agent leaves it to them (§20). Not while the app is in the background.
+            if (data.payload?.sender_id && data.payload.sender_id !== myUserIdRef.current
+                && AppState.currentState === 'active') {
+              try { ws.send(JSON.stringify({ type: 'read' })); } catch { /* the next load marks it */ }
+            }
             if (data.payload?.message_type === 'SYSTEM') refreshJobStatusRef.current();
             // What they were typing is here (a business's owner writing in is someone else).
             else if (!data.payload?.sender_label) setOtherTyping(false);
@@ -1165,7 +1171,7 @@ export default function ChatScreen() {
         {isUser && item.by_agent && (
           <View style={styles.agentLabel}>
             <AgentOrb size={14} rings={false} />
-            <ThemedText style={[styles.senderLabel, styles.agentLabelText]}>{speak('Your agent, from your notes')}</ThemedText>
+            <ThemedText style={[styles.senderLabel, styles.agentLabelText]}>{speak('Your agent replied for you')}</ThemedText>
           </View>
         )}
         <View style={[
@@ -1251,7 +1257,7 @@ export default function ChatScreen() {
 
       {businessName && (
         <View style={[styles.closedBanner, { paddingBottom: 10 }]}>
-          <ThemedText style={styles.closedBannerText}>{businessName}'s team can see this chat.</ThemedText>
+          <ThemedText style={styles.closedBannerText}>{businessName}&apos;s team can see this chat.</ThemedText>
         </View>
       )}
 
