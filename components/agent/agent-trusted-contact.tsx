@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { US_PHONE_INPUT_MAX, UsPhonePrefix, formatUsPhone, isUsPhone, usPhoneDigits } from '@/components/us-phone-prefix';
@@ -102,7 +103,7 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
         <View style={{ flex: 1 }}>
           <ThemedText style={s.title}>Someone at home</ThemedText>
           <ThemedText style={s.muted}>
-            {"Your agent never answers a job's code — it proves someone you trust is there. When the provider arrives, your person gets the code by text and gives it to them in person."}
+            {speak("Your agent never answers a job's code — it proves someone you trust is there. When the provider arrives, your person gets the code by text and gives it to them in person.")}
           </ThemedText>
         </View>
       </View>

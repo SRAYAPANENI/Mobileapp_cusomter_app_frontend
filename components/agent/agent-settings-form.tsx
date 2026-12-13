@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
@@ -72,8 +73,8 @@ export function useAgentDraft({ settings, openJobs, onSaved, onMessage }: DraftP
       } as AgentSettings);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onSaved(kept);
-      if (!kept.enabled) onMessage('info', 'Your agent is off', "It won't suggest anyone. Turn it on again any time.");
-      else if (!settings.enabled) onMessage('success', 'Your agent is on', "It's looking at your open jobs now. You'll get a notification when it has a pick.");
+      if (!kept.enabled) onMessage('info', speak('Your agent is off'), "It won't suggest anyone. Turn it on again any time.");
+      else if (!settings.enabled) onMessage('success', speak('Your agent is on'), "It's looking at your open jobs now. You'll get a notification when it has a pick.");
       else if (openJobs > 0) onMessage('success', 'Saved', `Re-checking ${openJobs} open job${openJobs === 1 ? '' : 's'} with your new settings.`);
       else onMessage('success', 'Saved', 'Your next jobs will use these settings.');
     } catch (err: any) {
@@ -384,7 +385,7 @@ export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
         try { await a.save(); } catch { return; }      // the reason shows under its section
         if (!d.dirty) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          d.notify('success', 'Saved', 'Your agent\u2019s limits are updated.');
+          d.notify('success', 'Saved', speak('Your agent\u2019s limits are updated.'));
         }
       }
       if (d.dirty) await d.save();

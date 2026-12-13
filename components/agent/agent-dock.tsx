@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { Popup, PopupCard } from '@/components/popup';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
@@ -60,7 +61,7 @@ export function AgentDock({ jobId, refreshKey, onError }: Props) {
           <AgentOrb size={40} mood={off ? 'off' : moodOf(agent)} onDark />
           <View style={s.text}>
             <View style={s.kickerRow}>
-              <ThemedText style={s.kicker}>{off ? 'Hiring agent' : 'Your agent'}</ThemedText>
+              <ThemedText style={s.kicker}>{off ? 'Hiring agent' : speak('Your agent')}</ThemedText>
               {!off && (
                 <View style={[s.pill, { backgroundColor: look.tint }]}>
                   <ThemedText style={[s.pillText, { color: look.color }]}>{look.label}</ThemedText>
@@ -77,7 +78,7 @@ export function AgentDock({ jobId, refreshKey, onError }: Props) {
         <View style={s.overlay}>
           <PopupCard style={s.sheet}>
             <View style={s.sheetHead}>
-              <ThemedText style={s.sheetTitle}>Your agent on this job</ThemedText>
+              <ThemedText style={s.sheetTitle}>{speak('Your agent on this job')}</ThemedText>
               <TouchableOpacity onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close">
                 <X size={22} color="#6B7280" />
               </TouchableOpacity>

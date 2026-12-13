@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentBudgetGuide, SkoFyApi } from '@/services/api';
@@ -42,7 +43,7 @@ export function AgentBudgetHint({ perJob, onUse, disabled }: Props) {
           <ThemedText style={s.title}>What jobs cost near you</ThemedText>
         </View>
         <ThemedText style={s.muted}>
-          Not enough jobs near you yet to suggest an amount. Your agent still asks you about anything over your limit.
+          {speak('Not enough jobs near you yet to suggest an amount. Your agent still asks you about anything over your limit.')}
         </ThemedText>
       </View>
     );
@@ -71,7 +72,7 @@ export function AgentBudgetHint({ perJob, onUse, disabled }: Props) {
       ) : (
         <View style={s.suggest}>
           <ThemedText style={s.suggestText}>
-            Set about <ThemedText style={s.bold}>{money(suggested)}</ThemedText> a job so your agent can hire most applicants without asking you.
+            Set about <ThemedText style={s.bold}>{money(suggested)}</ThemedText> a job so {speak('your agent')} can hire most applicants without asking you.
           </ThemedText>
           <TouchableOpacity style={s.use} disabled={disabled} accessibilityRole="button"
             accessibilityLabel={`Use ${money(suggested)} as the limit per job`}

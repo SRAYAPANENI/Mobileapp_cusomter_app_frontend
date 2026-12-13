@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentHire, SkoFyApi } from '@/services/api';
@@ -63,7 +64,7 @@ function HireCard({ hire: h, index }: { hire: AgentHire; index: number }) {
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title} numberOfLines={1}>{h.title}</ThemedText>
             <ThemedText style={s.sub} numberOfLines={1}>
-              {h.provider_name ?? 'Provider'} · {h.by_agent ? 'hired by your agent' : 'you hired its pick'}
+              {h.provider_name ?? 'Provider'} · {h.by_agent ? speak('hired by your agent') : 'you hired its pick'}
             </ThemedText>
           </View>
           <View style={[s.chip, { backgroundColor: look.tint }]}>

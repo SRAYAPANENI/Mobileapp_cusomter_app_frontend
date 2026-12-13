@@ -19,6 +19,7 @@
  * pick or "needs you" arrives as an ordinary notification, and the agent
  * screen has the live view.
  */
+import { agentName, loadAgentName, speak } from '@/services/agentName';
 import notifee, { AndroidImportance, AndroidStyle, AndroidVisibility } from '@notifee/react-native';
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
@@ -188,6 +189,8 @@ export function setLiveBoard(on: boolean): Promise<void> {
 
 async function render(stored: Stored, alert: { jobId: string; body?: string } | null): Promise<void> {
   await channels();
+  // In the name they gave it (§19), even drawn in the background.
+  await loadAgentName();
   const entries = Object.values(stored.entries)
     // With the live board off, only what needs the customer stays.
     .filter((e) => stored.live || !WORKING.includes(e.state));
@@ -211,7 +214,7 @@ async function render(stored: Stored, alert: { jobId: string; body?: string } | 
   ].filter(Boolean);
   await notifee.displayNotification({
     id: SUMMARY_ID,
-    title: 'Your hiring agent',
+    title: agentName(),
     body: parts.join(' · '),
     // Not jobUpdate data: tapping that cancels the notification, and
     // cancelling a group's summary takes every job's line with it.
@@ -219,7 +222,7 @@ async function render(stored: Stored, alert: { jobId: string; body?: string } | 
     android: {
       channelId: LIVE_CHANNEL, groupId: GROUP, groupSummary: true, onlyAlertOnce: true, color: '#FFCE48',
       pressAction: { id: 'default' },
-      style: { type: AndroidStyle.INBOX, lines: entries.slice(0, 6).map((e) => `${e.jobTitle} — ${e.headline}`) },
+      style: { type: AndroidStyle.INBOX, lines: entries.slice(0, 6).map((e) => `${e.jobTitle} — ${speak(e.headline)}`) },
     },
   });
 }
@@ -234,8 +237,8 @@ async function showJob(e: BoardEntry, alerting: boolean, alertBody?: string): Pr
   await notifee.displayNotification({
     id: jobNotificationId(e.jobId),
     title: e.jobTitle,
-    subtitle: 'Hiring agent',
-    body: alertBody || e.headline,
+    subtitle: agentName(),
+    body: speak(alertBody || e.headline),
     data: { jobUpdateJobId: e.jobId, jobUpdateRoute: '/applicants', agentJobId: e.jobId },
     android: {
       channelId: alerting ? ALERT_CHANNEL : LIVE_CHANNEL,

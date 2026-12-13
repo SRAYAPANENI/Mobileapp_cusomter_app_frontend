@@ -1,4 +1,5 @@
 ﻿import { AppAlert, useAppAlert } from '@/components/app-alert';
+import { speak } from '@/services/agentName';
 import { BookingCheckout } from '@/components/booking-checkout';
 import { useOfflinePage } from '@/components/offline-gate';
 import { NoInternetState } from '@/components/no-internet-state';
@@ -87,9 +88,9 @@ function ApplicantCard({
       style={[styles.card, agentPick && styles.agentPickCard]}
     >
       {agentPick && (
-        <View style={styles.agentPickTag} accessibilityLabel="Your agent's pick">
+        <View style={styles.agentPickTag} accessibilityLabel={speak("Your agent's pick")}>
           <Sparkles size={12} color="#111827" />
-          <ThemedText style={styles.agentPickText}>{"Your agent's pick"}</ThemedText>
+          <ThemedText style={styles.agentPickText}>{speak("Your agent's pick")}</ThemedText>
         </View>
       )}
       <TouchableOpacity

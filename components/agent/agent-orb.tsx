@@ -1,3 +1,4 @@
+import { agentName } from '@/services/agentName';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -88,8 +89,8 @@ export function AgentOrb({ size = 44, mood = 'idle', rings = true, onDark = fals
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       accessibilityRole="image"
-      accessibilityLabel={mood === 'working' ? 'Your AI agent is working' : mood === 'ready' ? 'Your AI agent has a pick'
-        : mood === 'off' ? 'Your AI agent is off' : 'Your AI agent'}>
+      accessibilityLabel={mood === 'working' ? `${agentName()} is working` : mood === 'ready' ? `${agentName()} has a pick`
+        : mood === 'off' ? `${agentName()} is off` : `${agentName()}, your AI agent`}>
       {mood === 'working' && rings && (
         <>
           <PulseRing progress={ringA} size={size} color={c.ring} />

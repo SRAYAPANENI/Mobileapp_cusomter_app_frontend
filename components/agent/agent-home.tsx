@@ -1,3 +1,4 @@
+import { useAgentName } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { syncAgentBoard } from '@/services/agentBoard';
@@ -31,6 +32,9 @@ export function useAgentSummary(): AgentSummary {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [jobs, setJobs] = useState<JobAgent[]>([]);
 
+  // What they call it (§19), for every agent screen: once, it rarely changes.
+  useEffect(() => { SkoFyApi.agent.name().catch(() => {}); }, []);
+
   const load = useCallback(() => {
     Promise.all([SkoFyApi.agent.getSettings(), SkoFyApi.agent.jobs()])
       .then(([st, js]) => {
@@ -55,12 +59,13 @@ export function useAgentSummary(): AgentSummary {
 
 /** Next to the bell: always one tap from the agent. A dot when a pick waits. */
 export function AgentHeaderButton({ summary }: { summary: AgentSummary }) {
+  const name = useAgentName();
   return (
     <TouchableOpacity onPress={() => router.push('/agent' as any)} style={s.headerBtn} activeOpacity={0.85}
       accessibilityRole="button" hitSlop={6}
-      accessibilityLabel={summary.waitingOnYou ? `AI agent: ${summary.waitingOnYou} waiting on you` : 'AI agent'}>
+      accessibilityLabel={summary.waitingOnYou ? `${name}, your AI agent: ${summary.waitingOnYou} waiting on you` : `${name}, your AI agent`}>
       <AgentOrb size={26} mood={summary.enabled ? summary.mood : 'idle'} rings={false} />
-      <ThemedText style={s.headerLabel}>AI Agent</ThemedText>
+      <ThemedText style={s.headerLabel} numberOfLines={1}>{name}</ThemedText>
       {summary.enabled && summary.mood === 'working' && <View style={s.liveDot} />}
       {summary.waitingOnYou > 0 && (
         <View style={s.badge}><ThemedText style={s.badgeText}>{summary.waitingOnYou}</ThemedText></View>

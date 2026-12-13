@@ -1,3 +1,5 @@
+import { AgentNameCard } from '@/components/agent/agent-name-card';
+import { speak, useAgentName } from '@/services/agentName';
 import { useAppAlert } from '@/components/app-alert';
 import { AgentJobCard } from '@/components/agent/agent-job-card';
 import { AgentOrb, OrbMood } from '@/components/agent/agent-orb';
@@ -28,6 +30,7 @@ type Tab = 'jobs' | 'settings';
 // Settings, and its notifications.
 export default function AgentScreen() {
   const insets = useSafeAreaInsets();
+  const agentName = useAgentName();
   const appAlert = useAppAlert();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === 'settings' ? 'settings' : 'jobs');
@@ -98,7 +101,7 @@ export default function AgentScreen() {
     try {
       const kept = await SkoFyApi.agent.updateSettings({ ...settings, enabled: true });
       setSettings(kept);
-      appAlert.show('success', 'Your agent is on', "It's looking at your open jobs now. You'll get a notification when it has a pick.",
+      appAlert.show('success', speak('Your agent is on'), "It's looking at your open jobs now. You'll get a notification when it has a pick.",
         undefined, 3500);
       load();
     } catch (err: any) {
@@ -122,7 +125,7 @@ export default function AgentScreen() {
         <TouchableOpacity style={s.back} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back">
           <ChevronLeft size={24} color="#111827" />
         </TouchableOpacity>
-        <ThemedText style={s.headerTitle}>Hiring agent</ThemedText>
+        <ThemedText style={s.headerTitle} numberOfLines={1}>{agentName}</ThemedText>
         <View style={s.back} />
       </View>
 
@@ -130,7 +133,7 @@ export default function AgentScreen() {
         <View style={s.center}><ActivityIndicator size="large" color="#FFCE48" /></View>
       ) : failed && !settings ? (
         <View style={s.center}>
-          <ThemedText style={s.muted}>We couldn&apos;t load your agent. Check your connection.</ThemedText>
+          <ThemedText style={s.muted}>{speak("We couldn't load your agent. Check your connection.")}</ThemedText>
           <TouchableOpacity style={s.retry} onPress={() => { setLoading(true); load(); }}>
             <ThemedText style={s.retryText}>Try again</ThemedText>
           </TouchableOpacity>
@@ -143,8 +146,8 @@ export default function AgentScreen() {
             <View style={s.heroRow}>
               <AgentOrb size={64} mood={mood} onDark />
               <View style={{ flex: 1 }}>
-                <ThemedText style={s.heroKicker}>AI · works for you</ThemedText>
-                <ThemedText style={s.heroTitle}>Your hiring agent</ThemedText>
+                <ThemedText style={s.heroKicker}>Your AI hiring agent</ThemedText>
+                <ThemedText style={s.heroTitle} numberOfLines={1}>{agentName}</ThemedText>
               </View>
             </View>
             <ThemedText style={s.heroStatus}>{status}</ThemedText>
@@ -190,7 +193,7 @@ export default function AgentScreen() {
                 <AgentOrb size={48} mood="idle" />
                 <ThemedText style={s.emptyTitle}>No open jobs right now</ThemedText>
                 <ThemedText style={s.emptyText}>
-                  Post a job and your agent starts watching for applicants. You&apos;ll see each job here, live.
+                  {speak("Post a job and your agent starts watching for applicants. You'll see each job here, live.")}
                 </ThemedText>
               </Animated.View>
             ) : (
@@ -204,6 +207,7 @@ export default function AgentScreen() {
             <AgentRecentHires />
           </>) : (
             <>
+              <AgentNameCard disabled={draft.saving} />
               <AgentSettingsForm d={draft} handsOffAvailable={handsOffAvailable}
                 limitsSlot={<AgentAutonomyForm a={autonomyDraft} disabled={draft.saving} handsOff={booksAnywhere(draft.draft) ? 1 : 0} />}
                 homeSlot={<AgentHomeAccess a={autonomyDraft} disabled={draft.saving} />} />

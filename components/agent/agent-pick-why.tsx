@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentPickWhy as Why, SkoFyApi } from '@/services/api';
@@ -39,7 +40,7 @@ export function AgentPickWhy({ jobId, initiallyOpen = false, hideReason = false 
   return (
     <Animated.View layout={LinearTransition} style={s.wrap}>
       <TouchableOpacity style={s.toggle} onPress={() => setOpen((v) => !v)} accessibilityRole="button"
-        accessibilityState={{ expanded: open }} accessibilityLabel={`Why your agent chose ${who}`}>
+        accessibilityState={{ expanded: open }} accessibilityLabel={speak(`Why your agent chose ${who}`)}>
         <Award size={15} color="#92400E" />
         <ThemedText style={s.toggleText}>
           Why {why.provider_name ? why.provider_name.split(' ')[0] : 'this pick'}
@@ -104,7 +105,7 @@ export function AgentPickWhy({ jobId, initiallyOpen = false, hideReason = false 
           )}
 
           <ThemedText style={s.foot}>
-            Counted by Dodorez from what your agent saw when it chose.
+            {speak('Counted by Dodorez from what your agent saw when it chose.')}
           </ThemedText>
         </Animated.View>
       )}

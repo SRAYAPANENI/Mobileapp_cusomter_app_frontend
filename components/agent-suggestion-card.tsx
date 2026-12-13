@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentSuggestion } from '@/services/api';
@@ -26,7 +27,7 @@ export function AgentSuggestionCard({ suggestion, pickSummary, hiring, dismissin
     <Animated.View entering={FadeInDown} style={s.card} accessibilityRole="summary">
       <View style={s.head}>
         <View style={s.badge}><Sparkles size={14} color="#111827" /></View>
-        <ThemedText style={s.kicker}>{pick ? "Your agent's pick" : 'Your agent needs you'}</ThemedText>
+        <ThemedText style={s.kicker}>{speak(pick ? "Your agent's pick" : 'Your agent needs you')}</ThemedText>
       </View>
       {pick && !!suggestion.provider_name && (
         <ThemedText style={s.name} numberOfLines={2}>{suggestion.provider_name}</ThemedText>

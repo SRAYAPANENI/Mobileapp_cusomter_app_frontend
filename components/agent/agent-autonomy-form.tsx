@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
@@ -235,7 +236,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title}>Answer my provider&apos;s questions</ThemedText>
             <ThemedText style={s.muted}>
-              If you don&apos;t reply within a minute, it answers from your notes — marked as your agent. Anything about money, times or changes stays yours.
+              {speak("If you don't reply within a minute, it answers from your notes — marked as your agent (AI). Anything about money, times or changes stays yours.")}
             </ThemedText>
           </View>
           <Switch value={draft.answer} onValueChange={(v) => set({ answer: v })} disabled={disabled}

@@ -14,6 +14,7 @@
  * iOS shows the push itself, as before (a Live Activity there needs a widget
  * extension — not built).
  */
+import { loadAgentName, speak } from '@/services/agentName';
 import notifee, {
   AndroidCategory, AndroidImportance, AndroidStyle, AndroidVisibility,
 } from '@notifee/react-native';
@@ -77,7 +78,7 @@ function summaryOf(t: Tracked): string {
   if (t.ended === 'CANCELLED') return 'Cancelled';
   if (t.ended === 'DISPUTED') return 'In a dispute — Dodorez is looking into it';
   const who = t.provider ? ` · ${t.provider}` : '';
-  return t.byAgent ? `Booked by your agent${who}` : `Dodorez${who}`;
+  return t.byAgent ? speak(`Booked by your agent${who}`) : `Dodorez${who}`;
 }
 
 /** Whether an update is behind the one shown. A different hire (the job was
@@ -96,6 +97,7 @@ export function isOlder(t: Pick<Tracked, 'hire' | 'at' | 'ver' | 'ended'>, shown
 /** A push about a hired job: draw its tracker. False when it isn't one (or
  *  not on Android) — the caller shows the push as before. */
 export async function showJobTracker(data: Record<string, any> | undefined): Promise<boolean> {
+  await loadAgentName();      // its name in 'Booked by Rez' (§19), even in the background
   if (Platform.OS !== 'android') return false;
   const t = read(data);
   if (!t) return false;

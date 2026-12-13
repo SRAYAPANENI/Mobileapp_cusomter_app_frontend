@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentJobAction, SkoFyApi } from '@/services/api';
@@ -59,7 +60,7 @@ export function AgentHirePanel({ jobId, status, onChanged, onMessage }: Props) {
       // Not hired any more: its lock-screen tracker goes.
       void clearJobTracker(jobId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      onMessage('success', 'Undone', `Refunded in full. ${reopened ? `${reopened} other applicant${reopened === 1 ? ' is' : 's are'} still there — ` : ''}your agent will only suggest on this job now.`);
+      onMessage('success', 'Undone', speak(`Refunded in full. ${reopened ? `${reopened} other applicant${reopened === 1 ? ' is' : 's are'} still there — ` : ''}your agent will only suggest on this job now.`));
       onChanged();
     } catch (err: any) {
       onMessage('error', 'Not undone', err?.message ?? 'Please try again.');
@@ -95,7 +96,7 @@ export function AgentHirePanel({ jobId, status, onChanged, onMessage }: Props) {
         <View style={s.row}>
           <AgentOrb size={34} mood="ready" />
           <View style={{ flex: 1 }}>
-            <ThemedText style={s.title}>Hired by your agent</ThemedText>
+            <ThemedText style={s.title}>{speak('Hired by your agent')}</ThemedText>
             <ThemedText style={s.muted}>
               {Number(action.paid) > 0 ? `${money(action.paid)} paid from your card. ` : ''}
               {canUndo ? undoFor : 'Within your limits.'}

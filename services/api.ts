@@ -23,6 +23,7 @@ import { deviceTimeZone } from '@/services/job-shape';
 import { queryClient } from '@/services/query-client';
 import { isOnlineNow } from '@/services/connection';
 import { afterWrite } from '@/services/queries/invalidate';
+import { setAgentName, speak, speakDeep } from '@/services/agentName';
 
 // ─── CONFIG ─────────────────────────────────────────────────────────────────
 const DEV_LAN_IP = '192.168.1.6'; // Your machine's LAN IP for physical device testing
@@ -164,6 +165,7 @@ export const TokenStore = {
     await SecureStore.deleteItemAsync(REGISTERING_KEY);
     // Nothing of this account's stays on hand for the next one.
     queryClient.clear();
+    setAgentName(null);
     signOutForgets.forEach((forget) => { try { forget(); } catch { /* best effort */ } });
   },
 };
@@ -443,6 +445,16 @@ async function timedFetch(url: string, init: RequestInit, ms = REQUEST_TIMEOUT_M
   // Offline: the phone's fault, not the server's — the banner says offline.
   if (isOnlineNow()) reportReachable(false);
   throw result.error;
+}
+
+/** An agent call: its words in the name the customer gave it (services/agentName.ts), errors too. */
+async function agentRequest<T = any>(endpoint: string, options: RequestInit & { skipAuth?: boolean; timeoutMs?: number } = {}): Promise<T> {
+  try {
+    return speakDeep(await request<T>(endpoint, options));
+  } catch (err: any) {
+    if (err && typeof err.message === 'string') throw { ...err, message: speak(err.message) };
+    throw err;
+  }
 }
 
 async function request<T = any>(
@@ -852,6 +864,12 @@ export interface AgentAutonomyUpdate {
   answer_providers?: boolean;
   /** Left out: kept as saved. '' clears them. */
   house_notes?: string;
+}
+
+/** What the customer calls their agent (§19). custom: false while it's the default, Rez. */
+export interface AgentName {
+  name: string;
+  custom: boolean;
 }
 
 /** What the agent did alone on a job: its hire, and whether it can still be undone. */
@@ -1295,24 +1313,24 @@ export const SkoFyApi = {
   /** The customer's hiring agent (docs/AI_CUSTOMER_AGENT_DESIGN.md): it suggests
    * whom to hire; the customer hires with the usual hire. */
   agent: {
-    getSettings: async (): Promise<AgentSettings> => request('/customers/me/agent'),
+    getSettings: async (): Promise<AgentSettings> => agentRequest('/customers/me/agent'),
 
     /** Wishes are checked before they're saved; a refusal comes back as an error with the reason. */
     updateSettings: async (settings: AgentSettings): Promise<AgentSettings> =>
-      request('/customers/me/agent', { method: 'PUT', body: JSON.stringify(settings) }),
+      agentRequest('/customers/me/agent', { method: 'PUT', body: JSON.stringify(settings) }),
 
     /** The agent's open suggestion on a job, or null. */
     getSuggestion: async (jobId: string): Promise<AgentSuggestion | null> =>
-      request(`/jobs/${jobId}/agent-suggestion`),
+      agentRequest(`/jobs/${jobId}/agent-suggestion`),
 
     /** "Not this one": never suggested again on this job. */
     dismissSuggestion: async (jobId: string): Promise<{ message: string }> =>
-      request(`/jobs/${jobId}/agent-suggestion/dismiss`, { method: 'POST' }),
+      agentRequest(`/jobs/${jobId}/agent-suggestion/dismiss`, { method: 'POST' }),
 
     /** What it's doing on each job still taking applicants, newest first. */
-    jobs: async (): Promise<JobAgent[]> => request('/customers/me/agent/jobs'),
+    jobs: async (): Promise<JobAgent[]> => agentRequest('/customers/me/agent/jobs'),
 
-    job: async (jobId: string): Promise<JobAgent> => request(`/jobs/${jobId}/agent`),
+    job: async (jobId: string): Promise<JobAgent> => agentRequest(`/jobs/${jobId}/agent`),
 
     /** Pause it on one job, give one job its own patience (null: theirs), and
      *  whether its code goes to their trusted person (null: their usual).
@@ -1321,53 +1339,66 @@ export const SkoFyApi = {
     setJob: async (jobId: string, controls: {
       paused: boolean; patience: AgentPatience | null; code_to_contact: boolean | null; spend_limit?: number | null;
     }): Promise<JobAgent> =>
-      request(`/jobs/${jobId}/agent`, { method: 'PUT', body: JSON.stringify(controls) }),
+      agentRequest(`/jobs/${jobId}/agent`, { method: 'PUT', body: JSON.stringify(controls) }),
 
     /** This job's own limit, with a suggestion from what it costs nearby. */
-    jobLimit: async (jobId: string): Promise<AgentJobLimit> => request(`/jobs/${jobId}/agent/limit`),
+    jobLimit: async (jobId: string): Promise<AgentJobLimit> => agentRequest(`/jobs/${jobId}/agent/limit`),
 
-    getAutonomy: async (): Promise<AgentAutonomy> => request('/customers/me/agent/autonomy'),
+    getAutonomy: async (): Promise<AgentAutonomy> => agentRequest('/customers/me/agent/autonomy'),
 
     updateAutonomy: async (body: AgentAutonomyUpdate): Promise<AgentAutonomy> =>
-      request('/customers/me/agent/autonomy', { method: 'PUT', body: JSON.stringify(body) }),
+      agentRequest('/customers/me/agent/autonomy', { method: 'PUT', body: JSON.stringify(body) }),
 
     /** Texts their person asking; they count once they reply YES. */
     askContact: async (name: string, phone: string): Promise<AgentAutonomy> =>
-      request('/customers/me/agent/autonomy/contact', { method: 'POST', body: JSON.stringify({ name, phone }) }),
+      agentRequest('/customers/me/agent/autonomy/contact', { method: 'POST', body: JSON.stringify({ name, phone }) }),
 
     /** On a test server: reply as their person would ("YES", "STOP"). */
     testReply: async (body: string): Promise<AgentAutonomy> =>
-      request('/customers/me/agent/autonomy/test-reply', { method: 'POST', body: JSON.stringify({ body }) }),
+      agentRequest('/customers/me/agent/autonomy/test-reply', { method: 'POST', body: JSON.stringify({ body }) }),
 
     /** On a test server: the texts their person would have got. */
-    testTexts: async (): Promise<AgentTestText[]> => request('/customers/me/agent/autonomy/test-texts'),
+    testTexts: async (): Promise<AgentTestText[]> => agentRequest('/customers/me/agent/autonomy/test-texts'),
 
     /** Why it chose who it chose on this job (null: no pick standing). */
-    why: async (jobId: string): Promise<AgentPickWhy | null> => request(`/jobs/${jobId}/agent/why`),
+    why: async (jobId: string): Promise<AgentPickWhy | null> => agentRequest(`/jobs/${jobId}/agent/why`),
 
     /** Their latest jobs where its pick was hired. */
-    hires: async (): Promise<AgentHire[]> => request('/customers/me/agent/hires'),
+    hires: async (): Promise<AgentHire[]> => agentRequest('/customers/me/agent/hires'),
 
     /** Good providers it offers to keep coming, on the rhythm they keep (§18). */
-    repeatOffers: async (): Promise<AgentRepeatOffer[]> => request('/customers/me/agent/repeat-offers'),
+    repeatOffers: async (): Promise<AgentRepeatOffer[]> => agentRequest('/customers/me/agent/repeat-offers'),
     dismissRepeatOffer: async (jobId: string): Promise<{ message: string }> =>
-      request(`/jobs/${jobId}/agent/repeat-offer/dismiss`, { method: 'POST' }),
+      agentRequest(`/jobs/${jobId}/agent/repeat-offer/dismiss`, { method: 'POST' }),
 
     /** When it doesn't bother them (§18): minutes after local midnight, both or neither. */
-    quietHours: async (): Promise<AgentQuietHours> => request('/customers/me/agent/quiet-hours'),
+    quietHours: async (): Promise<AgentQuietHours> => agentRequest('/customers/me/agent/quiet-hours'),
     setQuietHours: async (body: AgentQuietHours): Promise<AgentQuietHours> =>
-      request('/customers/me/agent/quiet-hours', { method: 'PUT', body: JSON.stringify(body) }),
+      agentRequest('/customers/me/agent/quiet-hours', { method: 'PUT', body: JSON.stringify(body) }),
 
     /** What jobs usually cost around them, for setting its budget. */
     budgetGuide: async (lat?: number, lng?: number): Promise<AgentBudgetGuide> =>
-      request(`/customers/me/agent/budget-guide${lat != null && lng != null ? `?lat=${lat}&lng=${lng}` : ''}`),
+      agentRequest(`/customers/me/agent/budget-guide${lat != null && lng != null ? `?lat=${lat}&lng=${lng}` : ''}`),
 
     /** What it did alone on this job (null: nothing). */
-    jobAction: async (jobId: string): Promise<AgentJobAction | null> => request(`/jobs/${jobId}/agent/action`),
+    jobAction: async (jobId: string): Promise<AgentJobAction | null> => agentRequest(`/jobs/${jobId}/agent/action`),
 
     /** Take back its hire: free inside the undo window, before the provider sets off. */
     undoHire: async (jobId: string): Promise<{ reopened: number }> =>
-      request(`/jobs/${jobId}/agent/undo`, { method: 'POST' }),
+      agentRequest(`/jobs/${jobId}/agent/undo`, { method: 'POST' }),
+
+    /** What they call it (§19): Rez until they choose. Kept for the whole app. */
+    name: async (): Promise<AgentName> => {
+      const got = await request<AgentName>('/customers/me/agent/name');
+      setAgentName(got.name);
+      return got;
+    },
+    /** Checked before it's kept (providers see it); null or blank: back to Rez. */
+    setName: async (name: string | null): Promise<AgentName> => {
+      const got = await request<AgentName>('/customers/me/agent/name', { method: 'PUT', body: JSON.stringify({ name }) });
+      setAgentName(got.name);
+      return got;
+    },
   },
 
   customers: {

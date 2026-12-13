@@ -1,3 +1,4 @@
+import { speak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { useOfflinePage } from '@/components/offline-gate';
 import { NoInternetState } from '@/components/no-internet-state';
@@ -1164,7 +1165,7 @@ export default function ChatScreen() {
         {isUser && item.by_agent && (
           <View style={styles.agentLabel}>
             <AgentOrb size={14} rings={false} />
-            <ThemedText style={[styles.senderLabel, styles.agentLabelText]}>Your agent, from your notes</ThemedText>
+            <ThemedText style={[styles.senderLabel, styles.agentLabelText]}>{speak('Your agent, from your notes')}</ThemedText>
           </View>
         )}
         <View style={[
