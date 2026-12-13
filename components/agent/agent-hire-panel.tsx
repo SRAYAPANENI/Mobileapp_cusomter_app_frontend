@@ -84,6 +84,10 @@ export function AgentHirePanel({ jobId, status, onChanged, onMessage }: Props) {
 
   const mins = Math.floor(left / 60000);
   const secs = Math.floor((left % 60000) / 1000);
+  // A hire made in their quiet hours keeps its window till they've seen it (§18): hours, not a countdown.
+  const undoFor = mins >= 60 && action?.undo_until
+    ? `Free to undo till ${new Date(action.undo_until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, as long as they haven't set off.`
+    : `Free to undo for ${mins}:${String(secs).padStart(2, '0')}, until they set off.`;
 
   return (
     <Animated.View entering={FadeIn} style={s.card}>
@@ -94,7 +98,7 @@ export function AgentHirePanel({ jobId, status, onChanged, onMessage }: Props) {
             <ThemedText style={s.title}>Hired by your agent</ThemedText>
             <ThemedText style={s.muted}>
               {Number(action.paid) > 0 ? `${money(action.paid)} paid from your card. ` : ''}
-              {canUndo ? `Free to undo for ${mins}:${String(secs).padStart(2, '0')}, until they set off.` : 'Within your limits.'}
+              {canUndo ? undoFor : 'Within your limits.'}
             </ThemedText>
           </View>
         </View>
