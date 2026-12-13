@@ -44,6 +44,7 @@ import InCallManager from 'react-native-incall-manager';
 import { answerIosRing, claimOutgoingCall, markCallEnded, releaseOutgoingCall, startInAppRingtone, stopInAppRingtone, cancelIncomingCallNotification, endIosCallSession, forgetCallScreen, takeAcceptRequest, endIosRingForHangUp, markIosCallConnected, registerAcceptHandler, registerDeclineHandler, showIosIncomingCall, registerHangupHandler, registerMuteHandler, registerSpeakerHandler, setActiveChatJob, setChatCallActive, startIosOutgoingCall, startOngoingCallNotification, stopOngoingCallNotification, updateOngoingCallControls } from '@/services/callManager';
 import { useOpenScreen } from '@/services/openScreens';
 import { TypingBubble } from '@/components/typing-bubble';
+import { AgentOrb } from '@/components/agent/agent-orb';
 import { useTypingScroll, useTypingSender, useTypingShown } from '@/hooks/use-typing';
 
 // No-answer cutoff — like a real phone call, ringing/calling shouldn't go on forever.
@@ -87,6 +88,8 @@ interface ChatMessage {
   // Written by the provider's business (owner or dispatcher), not the person
   // doing the job — "Sumanth · ABC Plumbing".
   sender_label?: string | null;
+  // Your agent answered for you, from your house notes (AI_CUSTOMER_AGENT_DESIGN §18).
+  by_agent?: boolean;
 }
 
 function formatCallLogDuration(seconds: number): string {
@@ -1158,6 +1161,12 @@ export default function ChatScreen() {
         ]}
       >
         {!isUser && item.sender_label && <ThemedText style={styles.senderLabel}>{item.sender_label}</ThemedText>}
+        {isUser && item.by_agent && (
+          <View style={styles.agentLabel}>
+            <AgentOrb size={14} rings={false} />
+            <ThemedText style={[styles.senderLabel, styles.agentLabelText]}>Your agent, from your notes</ThemedText>
+          </View>
+        )}
         <View style={[
           styles.messageBubble,
           isUser ? styles.userBubble : styles.applicantBubble
@@ -1432,6 +1441,8 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
   applicantMessageWrapper: {
     alignSelf: 'flex-start',
   },
+  agentLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginBottom: 4, marginRight: 4 },
+  agentLabelText: { marginBottom: 0, marginLeft: 0 },
   senderLabel: {
     fontSize: 11,
     lineHeight: 16,

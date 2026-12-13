@@ -648,6 +648,12 @@ const JOB_UPDATE_ROUTES: Record<string, JobUpdateRoute> = {
   agent_person: '/agent',
   // A finished job not rated yet: the agent reminds, the customer rates (§16).
   rate_provider: '/track-provider',
+  // Added work the agent approved, or left for them (§18); what it held
+  // through their quiet hours, as one summary — the agent screen has it all.
+  agent_extra_work: '/track-provider',
+  agent_digest: '/agent',
+  // A good provider it offers to keep coming — set up from the agent screen (§18).
+  agent_repeat_offer: '/agent',
 };
 
 /** Where a job update opens — the same for a tapped push and a row in the

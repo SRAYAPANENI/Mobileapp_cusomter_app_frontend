@@ -2,6 +2,8 @@ import { useAppAlert } from '@/components/app-alert';
 import { AgentJobCard } from '@/components/agent/agent-job-card';
 import { AgentOrb, OrbMood } from '@/components/agent/agent-orb';
 import { AgentRecentHires } from '@/components/agent/agent-recent-hires';
+import { AgentRepeatOffers } from '@/components/agent/agent-repeat-offers';
+import { AgentQuietHours } from '@/components/agent/agent-quiet-hours';
 import { AgentAutonomyForm, AgentHomeAccess, useAutonomyDraft } from '@/components/agent/agent-autonomy-form';
 import { AgentSaveBar, AgentSettingsForm, booksAnywhere, useAgentDraft } from '@/components/agent/agent-settings-form';
 import { money, useAutonomy } from '@/components/agent/use-autonomy';
@@ -198,12 +200,14 @@ export default function AgentScreen() {
                   onError={(m) => appAlert.show('error', 'Not changed', m)} />
               ))
             )}
+            <AgentRepeatOffers />
             <AgentRecentHires />
           </>) : (
             <>
               <AgentSettingsForm d={draft} handsOffAvailable={handsOffAvailable}
                 limitsSlot={<AgentAutonomyForm a={autonomyDraft} disabled={draft.saving} handsOff={booksAnywhere(draft.draft) ? 1 : 0} />}
                 homeSlot={<AgentHomeAccess a={autonomyDraft} disabled={draft.saving} />} />
+              <AgentQuietHours disabled={draft.saving} />
               {Platform.OS === 'android' && (
                 <View style={s.liveRow}>
                   <BellRing size={18} color="#6B7280" />

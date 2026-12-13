@@ -19,7 +19,8 @@ const CADENCES: { value: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'; label: string }[] = 
 ];
 
 interface Props {
-  job: { jobId: string; providerName: string; lastPrice: number | null } | null;
+  /** `cadence`: the rhythm to start on — the agent's offer (AI_CUSTOMER_AGENT_DESIGN §18). */
+  job: { jobId: string; providerName: string; lastPrice: number | null; cadence?: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' } | null;
   onClose: () => void;
   onMessage: (kind: 'success' | 'error' | 'info', title: string, message: string) => void;
 }
@@ -37,7 +38,7 @@ export function RepeatBookingSheet({ job, onClose, onMessage }: Props) {
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    setCadence('WEEKLY'); setDay(null); setTime(null);
+    setCadence(job?.cadence ?? 'WEEKLY'); setDay(null); setTime(null);
     setUpTo(job?.lastPrice ? String(Math.ceil(job.lastPrice)) : '');
   }, [job?.jobId]);
 

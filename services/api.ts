@@ -778,9 +778,32 @@ export interface AgentAutonomy {
   text_codes: boolean;
   /** Jobs that can be done with nobody home (outdoor work, deliveries) start with it on. */
   nobody_home_default?: boolean;
+  /** §18: added work approved and paid like a quote, within the limits. */
+  accept_extra_work?: boolean;
+  /** §18: the hired provider's questions answered in chat from house_notes. */
+  answer_providers?: boolean;
+  house_notes?: string | null;
   has_card: boolean;
   /** A test server without texting: the app shows what the person would get. */
   test_texts?: boolean;
+}
+
+/** The agent offers to book a provider regularly (§18). */
+export interface AgentRepeatOffer {
+  job_id: string;
+  title: string;
+  provider_name: string | null;
+  cadence: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
+  headline: string;
+  detail: string;
+  last_price: number | null;
+}
+
+/** Quiet hours: minutes after local midnight; null for none. */
+export interface AgentQuietHours {
+  quiet_from: number | null;
+  quiet_to: number | null;
+  timezone: string | null;
 }
 
 /** A text a test server kept instead of sending (only the customer's own person's). */
@@ -825,6 +848,10 @@ export interface AgentAutonomyUpdate {
   contact_agreed: boolean;
   text_codes: boolean;
   nobody_home_default: boolean;
+  accept_extra_work?: boolean;
+  answer_providers?: boolean;
+  /** Left out: kept as saved. '' clears them. */
+  house_notes?: string;
 }
 
 /** What the agent did alone on a job: its hire, and whether it can still be undone. */
@@ -1320,6 +1347,16 @@ export const SkoFyApi = {
 
     /** Their latest jobs where its pick was hired. */
     hires: async (): Promise<AgentHire[]> => request('/customers/me/agent/hires'),
+
+    /** Good providers it offers to keep coming, on the rhythm they keep (§18). */
+    repeatOffers: async (): Promise<AgentRepeatOffer[]> => request('/customers/me/agent/repeat-offers'),
+    dismissRepeatOffer: async (jobId: string): Promise<{ message: string }> =>
+      request(`/jobs/${jobId}/agent/repeat-offer/dismiss`, { method: 'POST' }),
+
+    /** When it doesn't bother them (§18): minutes after local midnight, both or neither. */
+    quietHours: async (): Promise<AgentQuietHours> => request('/customers/me/agent/quiet-hours'),
+    setQuietHours: async (body: AgentQuietHours): Promise<AgentQuietHours> =>
+      request('/customers/me/agent/quiet-hours', { method: 'PUT', body: JSON.stringify(body) }),
 
     /** What jobs usually cost around them, for setting its budget. */
     budgetGuide: async (lat?: number, lng?: number): Promise<AgentBudgetGuide> =>

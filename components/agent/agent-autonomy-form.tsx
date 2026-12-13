@@ -3,7 +3,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentAutonomy, AgentAutonomyUpdate, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
-import { CreditCard, ShieldCheck, Undo2, Wallet } from 'lucide-react-native';
+import { CreditCard, MessageCircle, ShieldCheck, Undo2, Wallet, Wrench } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { AgentBudgetHint } from './agent-budget-hint';
@@ -12,6 +12,7 @@ import { money, setAutonomy } from './use-autonomy';
 
 const UNDO_CHOICES = [0, 5, 10, 30];
 const MAX_LIMIT = 5000;
+const MAX_NOTES = 1000;
 
 // What the agent may do alone (docs/AI_CUSTOMER_AGENT_DESIGN.md §13): its money
 // limits, the undo window after it hires, quotes, and someone who gets a job's
@@ -23,6 +24,11 @@ interface Draft {
   monthly: string;
   undo: number;
   quotes: boolean;
+  /** Added work mid-job, approved like a quote (§18). */
+  extra: boolean;
+  /** The provider's questions answered in chat from the notes (§18). */
+  answer: boolean;
+  notes: string;
   contactName: string;
   /** Their number (E.164) as saved — agreed, waiting for YES, or still to ask; '' for none. */
   contactPhone: string;
@@ -35,7 +41,8 @@ const asText = (v: string | null) => (v == null ? '' : String(Number(v)));
 
 const draftOf = (a: AgentAutonomy): Draft => ({
   perJob: asText(a.per_job_limit), monthly: asText(a.monthly_limit), undo: a.undo_minutes,
-  quotes: a.accept_quotes, contactName: a.contact_name ?? '', contactPhone: a.contact_phone ?? '',
+  quotes: a.accept_quotes, extra: !!a.accept_extra_work,
+  answer: !!a.answer_providers, notes: a.house_notes ?? '', contactName: a.contact_name ?? '', contactPhone: a.contact_phone ?? '',
   textCodes: a.text_codes, nobodyHome: !!a.nobody_home_default,
 });
 
@@ -51,6 +58,8 @@ function problemWith(d: Draft, saved: AgentAutonomy): string | null {
   if ((d.perJob.trim() && perJob == null) || (d.monthly.trim() && monthly == null)) return 'Enter the limits in dollars.';
   if ((perJob ?? 0) > MAX_LIMIT || (monthly ?? 0) > MAX_LIMIT) return `Limits go up to $${MAX_LIMIT.toLocaleString()}.`;
   if (perJob != null && monthly != null && perJob > monthly) return "The limit per job can't be more than the limit a month.";
+  if (d.answer && !d.notes.trim()) return 'Write a few notes for providers first — it answers only from them.';
+  if (d.notes.length > MAX_NOTES) return `Keep your notes under ${MAX_NOTES} characters.`;
   if (d.textCodes && !(d.contactPhone && d.contactPhone === saved.contact_phone && saved.contact_agreed)) {
     return 'They need to reply YES to our text first.';
   }
@@ -95,7 +104,8 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
       per_job_limit: amount(draft.perJob), monthly_limit: amount(draft.monthly), undo_minutes: draft.undo,
       accept_quotes: draft.quotes, contact_name: draft.contactName.trim() || null,
       contact_phone: draft.contactPhone || null, contact_agreed: autonomy.contact_agreed, text_codes: draft.textCodes,
-      nobody_home_default: draft.nobodyHome,
+      nobody_home_default: draft.nobodyHome, accept_extra_work: draft.extra,
+      answer_providers: draft.answer, house_notes: draft.notes.trim(),
     };
     try {
       const kept = await SkoFyApi.agent.updateAutonomy(body);
@@ -199,12 +209,46 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title}>Accept quotes for me</ThemedText>
             <ThemedText style={s.muted}>
-              It checks each quote against the job first. Anything odd, or over your limit, comes to you. Added work and tips are always yours.
+              It checks each quote against the job first. Anything odd, or over your limit, comes to you.
             </ThemedText>
           </View>
           <Switch value={draft.quotes} onValueChange={(v) => set({ quotes: v })} disabled={disabled}
             trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Accept quotes for me" />
         </View>
+        <View style={s.divider} />
+        <View style={[s.head, s.switchRow]}>
+          <Wrench size={18} color="#111827" />
+          <View style={{ flex: 1 }}>
+            <ThemedText style={s.title}>Approve added work for me</ThemedText>
+            <ThemedText style={s.muted}>
+              When your provider finds more to fix mid-job, it checks the work fits the job and the price is fair, then pays within your limits. Tips are always yours.
+            </ThemedText>
+          </View>
+          <Switch value={draft.extra} onValueChange={(v) => set({ extra: v })} disabled={disabled}
+            trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Approve added work for me" />
+        </View>
+      </View>
+
+      <View style={s.card}>
+        <View style={[s.head, s.switchRow]}>
+          <MessageCircle size={18} color="#111827" />
+          <View style={{ flex: 1 }}>
+            <ThemedText style={s.title}>Answer my provider&apos;s questions</ThemedText>
+            <ThemedText style={s.muted}>
+              If you don&apos;t reply within a minute, it answers from your notes — marked as your agent. Anything about money, times or changes stays yours.
+            </ThemedText>
+          </View>
+          <Switch value={draft.answer} onValueChange={(v) => set({ answer: v })} disabled={disabled}
+            trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Answer my provider's questions" />
+        </View>
+        <TextInput
+          style={s.notes} value={draft.notes} onChangeText={(t) => set({ notes: t })} editable={!disabled}
+          multiline maxLength={MAX_NOTES} textAlignVertical="top" placeholderTextColor="#9CA3AF"
+          placeholder={'Notes for providers — e.g. Park in the driveway. Side gate is open. The dog is friendly. Apartment 4B, second floor.'}
+          accessibilityLabel="Notes for providers" />
+        <ThemedText style={s.hint}>
+          Shared with providers you hire. Leave out phone numbers and emails — they reach you in the app.
+        </ThemedText>
       </View>
 
       <AgentTrustedContact a={a} disabled={disabled} />
@@ -254,6 +298,11 @@ const s = StyleSheet.create({
   note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: '#FFFBEB', borderRadius: 12, padding: 10 },
   noteText: { flex: 1, fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#92400E' },
   chips: { flexDirection: 'row', gap: 8 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#E5E7EB' },
+  notes: {
+    minHeight: 84, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10,
+    fontSize: 13.5, lineHeight: 19, fontFamily: Fonts.poppins, color: '#111827',
+  },
   chip: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5E7EB' },
   chipOn: { borderColor: '#111827', backgroundColor: '#FEF3C7' },
   chipText: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
