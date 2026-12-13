@@ -654,6 +654,10 @@ const JOB_UPDATE_ROUTES: Record<string, JobUpdateRoute> = {
   agent_digest: '/agent',
   // A good provider it offers to keep coming — set up from the agent screen (§18).
   agent_repeat_offer: '/agent',
+  // The provider is running late, or asked what only they can answer — the agent
+  // replied for now; the chat is where they answer (§20).
+  agent_provider_arrival: '/chat',
+  agent_provider_question: '/chat',
 };
 
 /** Where a job update opens — the same for a tapped push and a row in the

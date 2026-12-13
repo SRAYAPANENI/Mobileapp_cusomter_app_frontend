@@ -27,7 +27,7 @@ interface Draft {
   quotes: boolean;
   /** Added work mid-job, approved like a quote (§18). */
   extra: boolean;
-  /** The provider's questions answered in chat from the notes (§18). */
+  /** Replies to the provider in chat: from the notes and the job, lateness, questions passed on (§18, §20). */
   answer: boolean;
   notes: string;
   contactName: string;
@@ -59,7 +59,6 @@ function problemWith(d: Draft, saved: AgentAutonomy): string | null {
   if ((d.perJob.trim() && perJob == null) || (d.monthly.trim() && monthly == null)) return 'Enter the limits in dollars.';
   if ((perJob ?? 0) > MAX_LIMIT || (monthly ?? 0) > MAX_LIMIT) return `Limits go up to $${MAX_LIMIT.toLocaleString()}.`;
   if (perJob != null && monthly != null && perJob > monthly) return "The limit per job can't be more than the limit a month.";
-  if (d.answer && !d.notes.trim()) return 'Write a few notes for providers first — it answers only from them.';
   if (d.notes.length > MAX_NOTES) return `Keep your notes under ${MAX_NOTES} characters.`;
   if (d.textCodes && !(d.contactPhone && d.contactPhone === saved.contact_phone && saved.contact_agreed)) {
     return 'They need to reply YES to our text first.';
@@ -234,18 +233,18 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
         <View style={[s.head, s.switchRow]}>
           <MessageCircle size={18} color="#111827" />
           <View style={{ flex: 1 }}>
-            <ThemedText style={s.title}>Answer my provider&apos;s questions</ThemedText>
+            <ThemedText style={s.title}>Reply to my provider for me</ThemedText>
             <ThemedText style={s.muted}>
-              {speak("If you don't reply within a minute, it answers from your notes — marked as your agent (AI). Anything about money, times or changes stays yours.")}
+              {speak("If you don't reply within a minute, your agent answers from the job and your notes, thanks them when they're running late and tells you, and passes on anything only you can answer. Always marked as your agent (AI). It never agrees to changes, prices or new times.")}
             </ThemedText>
           </View>
           <Switch value={draft.answer} onValueChange={(v) => set({ answer: v })} disabled={disabled}
-            trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Answer my provider's questions" />
+            trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Reply to my provider for me" />
         </View>
         <TextInput
           style={s.notes} value={draft.notes} onChangeText={(t) => set({ notes: t })} editable={!disabled}
           multiline maxLength={MAX_NOTES} textAlignVertical="top" placeholderTextColor="#9CA3AF"
-          placeholder={'Notes for providers — e.g. Park in the driveway. Side gate is open. The dog is friendly. Apartment 4B, second floor.'}
+          placeholder={'Optional notes for providers — e.g. Park in the driveway. Side gate is open. The dog is friendly. Apartment 4B, second floor.'}
           accessibilityLabel="Notes for providers" />
         <ThemedText style={s.hint}>
           Shared with providers you hire. Leave out phone numbers and emails — they reach you in the app.
