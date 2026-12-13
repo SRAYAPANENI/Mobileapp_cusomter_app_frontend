@@ -33,6 +33,10 @@ interface Props {
 // nothing: it was in this same app); "Not done yet" sends the provider back
 // to it; "It wasn't done" holds the fee for support.
 export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disputed, onChanged, onError }: Props) {
+  // A long report starts folded, so "Is the inspection done?" stays in view
+  // under it instead of far down a panel that's only part of the screen.
+  const [open, setOpen] = useState(false);
+  const long = isLong(report?.findings);
   const fit = useButtonRowFit();
   const [busy, setBusy] = useState<'yes' | 'no' | null>(null);
   const [reporting, setReporting] = useState(false);
@@ -80,7 +84,16 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
         <ClipboardCheck size={16} color="#111827" />
         <Text style={s.title}>Inspection report</Text>
       </View>
-      {!!report?.findings && <Text style={s.findings}>{report.findings}</Text>}
+      {!!report?.findings && (
+        <>
+          <Text style={s.findings} numberOfLines={long && !open ? SHORT_LINES : undefined}>{report.findings}</Text>
+          {long && (
+            <TouchableOpacity onPress={() => setOpen((o) => !o)} accessibilityRole="button" hitSlop={8}>
+              <Text style={s.more}>{open ? 'Show less' : 'Read the whole report'}</Text>
+            </TouchableOpacity>
+          )}
+        </>
+      )}
       {!!report?.result && (
         <Text style={s.result}>{report.result === 'NO_WORK' ? 'No work needed' : 'Work needed — a quote follows'}</Text>
       )}
@@ -106,7 +119,7 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
         <>
           <Text style={s.ask}>Is the inspection done?</Text>
           <TouchableOpacity style={s.primary} onPress={() => respond(true)} disabled={!!busy}>
-            {busy === 'yes' ? <ActivityIndicator color="#111827" /> : <Text style={s.primaryText}>Yes, it's done</Text>}
+            {busy === 'yes' ? <ActivityIndicator color="#111827" /> : <Text style={s.primaryText}>Yes, it&apos;s done</Text>}
           </TouchableOpacity>
           {jobStatus === 'INSPECTING' && (
             <TouchableOpacity style={s.secondary} onPress={() => respond(false)} disabled={!!busy}>
@@ -114,7 +127,7 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
             </TouchableOpacity>
           )}
           <TouchableOpacity onPress={() => { setReason(''); setPhotos([]); setReporting(true); }}>
-            <Text style={s.reportLink}>It wasn't done — report it</Text>
+            <Text style={s.reportLink}>It wasn&apos;t done — report it</Text>
           </TouchableOpacity>
         </>
       )}
@@ -122,7 +135,7 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
       <Popup closeOn={sending ? 'none' : 'back'} visible={reporting} transparent animationType="fade" onClose={() => setReporting(false)}>
         <KeyboardAvoidingView behavior="padding" style={s.overlay}>
           <View style={s.sheet}>
-            <Text style={s.sheetTitle}>The inspection wasn't done</Text>
+            <Text style={s.sheetTitle}>The inspection wasn&apos;t done</Text>
             <Text style={s.sheetSub}>
               Tell us what happened. The visiting fee is held while our team reviews the evidence from both of you.
             </Text>
@@ -170,10 +183,19 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
   );
 }
 
+const SHORT_LINES = 6;
+
+/** Longer than SHORT_LINES lines would show: by its line breaks, or its length (about 45 characters a line). */
+function isLong(text: string | undefined): boolean {
+  if (!text) return false;
+  return text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 45)), 0) > SHORT_LINES;
+}
+
 const s = StyleSheet.create({
   card: { marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E5E7EB' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 15, lineHeight: 20, fontFamily: Fonts.poppinsBold, color: '#111827' },
+  more: { marginTop: 6, fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#2563EB' },
   findings: { marginTop: 8, fontSize: 13.5, lineHeight: 19, fontFamily: Fonts.poppins, color: '#111827' },
   result: { marginTop: 6, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#2563EB' },
   photo: { width: 84, height: 84, borderRadius: 10, marginRight: 8, backgroundColor: '#F3F4F6' },

@@ -1380,7 +1380,7 @@ export default function TrackProviderScreen() {
       {invoice.deposit_percent > 0 && (
         <ThemedText style={[styles.inspectionCardBody, { marginTop: 6 }]}>
           {invoice.deposit_percent}% goes to your provider when work starts, for parts and materials; the rest when the
-          job is done. You pay it all now, and it's held safely until then.
+          job is done. You pay it all now, and it&apos;s held safely until then.
         </ThemedText>
       )}
 
@@ -1677,6 +1677,8 @@ export default function TrackProviderScreen() {
           showsVerticalScrollIndicator={false}
           bounces={false}
           keyboardShouldPersistTaps="handled"
+          // Android: keep the swipe here when something around it could take it.
+          nestedScrollEnabled
         >
           {/* The customer's agent hired them: undo while it's free (§13). */}
           {!!jobId && (
