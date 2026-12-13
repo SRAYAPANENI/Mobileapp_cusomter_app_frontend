@@ -11,6 +11,8 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Popup, PopupCard } from '@/components/popup';
 import { useButtonRowFit } from '@/hooks/use-button-row-fit';
 const MAX_PHOTOS = 4;
+// The server refuses a shorter claim (GuaranteeService.claim).
+const MIN_DESCRIPTION = 15;
 
 const STATUS_TEXT: Record<string, string> = {
   OPEN: "We've asked your provider to fix it first. If they can't, our team steps in.",
@@ -78,11 +80,11 @@ export function GuaranteeSheet({ jobId, onClose, onMessage }: Props) {
               {claim.refund_amount != null && <ThemedText style={s.body}>Refund: ${claim.refund_amount.toFixed(2)}</ThemedText>}
               {claim.status === 'FIX_OFFERED' && (busy ? <ActivityIndicator color="#111827" /> : (
                 <View style={[[s.row, { marginTop: 10 }], fit.row]}>
-                  <TouchableOpacity style={[s.secondary, fit.button]} onPress={() => run(() => SkoFyApi.guarantee.result(jobId!, false), 'Sent to our team')}>
+                  <TouchableOpacity style={[s.secondary, s.half, fit.button]} onPress={() => run(() => SkoFyApi.guarantee.result(jobId!, false), 'Sent to our team')}>
                     <ThemedText onTextLayout={fit.onLabelLayout} style={s.secondaryText}>Still not fixed</ThemedText>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[s.primary, fit.button]} onPress={() => run(() => SkoFyApi.guarantee.result(jobId!, true), 'Thanks')}>
-                    <ThemedText onTextLayout={fit.onLabelLayout} style={s.primaryText}>It's fixed</ThemedText>
+                  <TouchableOpacity style={[s.primary, s.half, fit.button]} onPress={() => run(() => SkoFyApi.guarantee.result(jobId!, true), 'Thanks')}>
+                    <ThemedText onTextLayout={fit.onLabelLayout} style={s.primaryText}>It’s fixed</ThemedText>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -93,10 +95,13 @@ export function GuaranteeSheet({ jobId, onClose, onMessage }: Props) {
             <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
               <ThemedText style={s.muted}>
                 Work paid in the app is covered for {info.days} days. Tell us what failed — your provider is asked to fix it
-                at no charge first; if they can't, we refund you.
+                at no charge first; if they can’t, we refund you.
               </ThemedText>
               <TextInput style={s.input} placeholder="What went wrong with the work?" placeholderTextColor="#9CA3AF"
                 value={description} onChangeText={setDescription} multiline maxLength={2000} />
+              {description.trim().length < MIN_DESCRIPTION && (
+                <ThemedText style={s.muted}>A few words more — at least {MIN_DESCRIPTION} characters.</ThemedText>
+              )}
               <View style={s.photos}>
                 {photos.map((p) => <Image key={p.uri} source={{ uri: p.uri }} style={s.photo} />)}
                 {photos.length < MAX_PHOTOS && (
@@ -107,8 +112,8 @@ export function GuaranteeSheet({ jobId, onClose, onMessage }: Props) {
               </View>
               {busy ? <ActivityIndicator color="#111827" /> : (
                 <TouchableOpacity
-                  style={[s.primary, { marginTop: 10 }, description.trim().length < 15 && { opacity: 0.5 }]}
-                  disabled={description.trim().length < 15}
+                  style={[s.primary, { marginTop: 10 }, description.trim().length < MIN_DESCRIPTION && { opacity: 0.5 }]}
+                  disabled={description.trim().length < MIN_DESCRIPTION}
                   onPress={() => run(() => SkoFyApi.guarantee.claim(jobId!, description.trim(), photos), 'Claim sent')}
                 >
                   <ThemedText style={s.primaryText}>Send claim</ThemedText>
@@ -140,8 +145,11 @@ const s = StyleSheet.create({
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   photo: { width: 64, height: 64, borderRadius: 10, backgroundColor: '#F3F4F6' },
   addPhoto: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E5E7EB', borderStyle: 'dashed' },
-  secondary: { flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: '#F3F4F6' },
+  // Full width on their own; `half` shares a row (flex: 1 in a column let the
+  // keyboard squash Close to an empty bar).
+  half: { flex: 1 },
+  secondary: { paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: '#F3F4F6' },
   secondaryText: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#374151' },
-  primary: { flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: '#FFCE48' },
+  primary: { paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: '#FFCE48' },
   primaryText: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsBold, color: '#111827' },
 });
