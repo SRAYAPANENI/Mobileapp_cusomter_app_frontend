@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { Popup, PopupCard } from '@/components/popup';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
@@ -24,6 +24,7 @@ interface Props {
 // doing on this job right now, with a live countdown; tap it for the whole
 // picture and this job's own controls. Off: an invitation to the agent.
 export function AgentDock({ jobId, refreshKey, onError }: Props) {
+  const speak = useSpeak();
   const now = useNow();
   const [agent, setAgent] = useState<JobAgent | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);

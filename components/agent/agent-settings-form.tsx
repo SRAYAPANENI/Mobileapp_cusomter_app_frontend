@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
@@ -52,6 +52,7 @@ export type AgentDraft = ReturnType<typeof useAgentDraft>;
 // open job by the new rules, and the save bar says so before the customer
 // commits to it. A hook, so the screen can pin the bar where it's always seen.
 export function useAgentDraft({ settings, openJobs, onSaved, onMessage }: DraftProps) {
+  const speak = useSpeak();
   const [draft, setDraft] = useState<Draft>(() => draftOf(settings));
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -373,6 +374,7 @@ function MainChoice({ on, title, text, icon, onPress, disabled, divider }: {
 
 /** Pinned at the bottom of the screen while there are unsaved changes. */
 export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
+  const speak = useSpeak();
   const [busy, setBusy] = useState(false);
   if (!d.dirty && !a?.dirty) return null;
   const { draft, openJobs } = d;

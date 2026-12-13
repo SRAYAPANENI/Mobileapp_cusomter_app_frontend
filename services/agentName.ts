@@ -3,7 +3,7 @@
 // agent" as a plain noun phrase; `speak` puts the name in them, by the same
 // rule as the server's app/domain/agent_name.py (which names its pushes).
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export const DEFAULT_AGENT_NAME = 'Rez';
 
@@ -62,6 +62,18 @@ const YOUR_AGENT = /\b[Yy]our agent(?:'s|’s)?(?!\w)/g;
 /** "Your agent's pick" → "Rez's pick"; "your agent won't" → "Rez won't". */
 export function speak(text: string, name: string = current): string {
   return text.replace(YOUR_AGENT, (said) => (said.endsWith("'s") || said.endsWith('’s') ? `${name}'s` : name));
+}
+
+/**
+ * `speak` for a screen: redrawn when the name changes. The React Compiler
+ * keeps what a component drew until something it watches changes — a plain
+ * `speak(...)` reads the name from outside, so a card first drawn before the
+ * name loaded said "Rez" for good. Use this in components; plain `speak` only
+ * outside them (notifications, API replies).
+ */
+export function useSpeak(): (text: string) => string {
+  const name = useAgentName();
+  return useCallback((text: string) => speak(text, name), [name]);
 }
 
 // What the customer wrote themselves is never rewritten.

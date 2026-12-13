@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentPickWhy as Why, SkoFyApi } from '@/services/api';
@@ -23,6 +23,7 @@ interface Props {
 const fmt = (n: number | null, prefix = '') => (n == null ? '—' : `${prefix}${Number.isInteger(n) ? n : n.toFixed(1)}`);
 
 export function AgentPickWhy({ jobId, initiallyOpen = false, hideReason = false }: Props) {
+  const speak = useSpeak();
   const [why, setWhy] = useState<Why | null | undefined>(undefined);
   const [open, setOpen] = useState(initiallyOpen);
 

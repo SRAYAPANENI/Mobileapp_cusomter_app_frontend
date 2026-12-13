@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { US_PHONE_INPUT_MAX, UsPhonePrefix, formatUsPhone, isUsPhone, usPhoneDigits } from '@/components/us-phone-prefix';
@@ -25,6 +25,7 @@ const WAITING_POLL_MS = 15000;
 const firstOf = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || '';
 
 export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disabled?: boolean }) {
+  const speak = useSpeak();
   const { autonomy, draft, set, adoptContact } = a;
   const same = !!autonomy?.contact_phone && draft?.contactPhone === autonomy.contact_phone;
   const agreed = same && !!autonomy?.contact_agreed;

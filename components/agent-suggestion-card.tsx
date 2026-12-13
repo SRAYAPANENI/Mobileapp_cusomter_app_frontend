@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentSuggestion } from '@/services/api';
@@ -22,6 +22,7 @@ interface Props {
 // tells the agent to look for someone else. When nobody fits, it says so and
 // leaves the choice to the customer.
 export function AgentSuggestionCard({ suggestion, pickSummary, hiring, dismissing, onHire, onDismiss }: Props) {
+  const speak = useSpeak();
   const pick = suggestion.kind === 'SUGGEST';
   return (
     <Animated.View entering={FadeInDown} style={s.card} accessibilityRole="summary">

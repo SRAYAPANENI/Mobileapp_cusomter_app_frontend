@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentJobAction, SkoFyApi } from '@/services/api';
@@ -26,6 +26,7 @@ interface Props {
 // your agent", what it paid, and Undo while it's still free — counting down to
 // when it isn't. And whether this job's code is texted to the person at home.
 export function AgentHirePanel({ jobId, status, onChanged, onMessage }: Props) {
+  const speak = useSpeak();
   const now = useNow(1000);
   const { autonomy } = useAutonomy();
   const [action, setAction] = useState<AgentJobAction | null>(null);

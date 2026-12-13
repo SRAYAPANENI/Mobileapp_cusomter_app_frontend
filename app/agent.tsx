@@ -1,5 +1,5 @@
 import { AgentNameCard } from '@/components/agent/agent-name-card';
-import { speak, useAgentName } from '@/services/agentName';
+import { useAgentName, useSpeak } from '@/services/agentName';
 import { useAppAlert } from '@/components/app-alert';
 import { AgentJobCard } from '@/components/agent/agent-job-card';
 import { AgentOrb, OrbMood } from '@/components/agent/agent-orb';
@@ -29,6 +29,7 @@ type Tab = 'jobs' | 'settings';
 // Reached from the home screen's agent button, a job's applicants, Profile →
 // Settings, and its notifications.
 export default function AgentScreen() {
+  const speak = useSpeak();
   const insets = useSafeAreaInsets();
   const agentName = useAgentName();
   const appAlert = useAppAlert();

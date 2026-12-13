@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { TextInput } from '@/components/scaled-text';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
@@ -137,6 +137,7 @@ export function AgentHomeAccess({ a, disabled }: { a: AutonomyDraft; disabled?: 
 /** What it may do alone: limits, undo, quotes, someone at home. Shown under
  *  the main choice while "Book for me" is in use anywhere. */
 export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft; handsOff: number; disabled?: boolean }) {
+  const speak = useSpeak();
   const { autonomy, draft, set, error } = a;
   if (!autonomy?.available || !draft) return null;
   const monthly = amount(draft.monthly);

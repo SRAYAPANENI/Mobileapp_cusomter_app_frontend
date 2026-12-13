@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentHire, SkoFyApi } from '@/services/api';
@@ -53,6 +53,7 @@ export function AgentRecentHires() {
 }
 
 function HireCard({ hire: h, index }: { hire: AgentHire; index: number }) {
+  const speak = useSpeak();
   const look = LOOK[h.mood] ?? LOOK.WAITING;
   const stopped = h.mood === 'STOPPED';
   return (

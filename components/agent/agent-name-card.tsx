@@ -11,8 +11,9 @@ import { AgentOrb } from './agent-orb';
 const MAX_NAME = 20;
 
 // What they call their agent (docs/AI_CUSTOMER_AGENT_DESIGN.md §19): Rez until
-// they choose. Checked by the server before it's kept — providers see it, as
-// "Priya's Rez (AI)" when it answers them.
+// they choose. Checked by the server before it's kept — providers see it with
+// the customer's own first name, e.g. "Sam's Rez (AI)", when it answers them.
+// The server says exactly how (seen_as), by the same rule as the chat.
 export function AgentNameCard({ disabled }: { disabled?: boolean }) {
   const [name, setName] = useState<AgentName | null>(null);
   const [editing, setEditing] = useState(false);
@@ -39,6 +40,9 @@ export function AgentNameCard({ disabled }: { disabled?: boolean }) {
 
   if (!name) return null;
   const trimmed = text.trim();
+  const seenAs = editing && trimmed
+    ? (name.owner ? `${name.owner}'s ${trimmed} (AI)` : `${trimmed} (AI)`)
+    : name.seen_as || `${name.name} (AI)`;
   return (
     <View style={s.card}>
       <View style={s.head}>
@@ -82,7 +86,7 @@ export function AgentNameCard({ disabled }: { disabled?: boolean }) {
       )}
       {error && <ThemedText style={s.error}>{error}</ThemedText>}
       <ThemedText style={s.hint}>
-        Providers always see it marked as AI — “Priya&apos;s {editing && trimmed ? trimmed : name.name} (AI)”.
+        Providers always see it marked as AI — “{seenAs}”.
       </ThemedText>
     </View>
   );

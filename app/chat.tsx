@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { useOfflinePage } from '@/components/offline-gate';
 import { NoInternetState } from '@/components/no-internet-state';
@@ -118,6 +118,7 @@ function endedLabelFor(reason: string | undefined, state: CallState): string | n
 }
 
 export default function ChatScreen() {
+  const speak = useSpeak();
   const { jobId, id, name: paramName, profileImage: paramProfileImage, profession: paramProfession, autoAnswer, autoCall, callId: callIdParam, returnOnEnd } = useLocalSearchParams<{
     jobId: string;
     id: string;

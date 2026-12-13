@@ -1,5 +1,5 @@
 ﻿import { AppAlert, useAppAlert } from '@/components/app-alert';
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { BookingCheckout } from '@/components/booking-checkout';
 import { useOfflinePage } from '@/components/offline-gate';
 import { NoInternetState } from '@/components/no-internet-state';
@@ -78,6 +78,7 @@ function ApplicantCard({
   onHire: () => void;
   onReject: () => void;
 }) {
+  const speak = useSpeak();
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
   const styles = React.useMemo(() => makeStyles(themeColors), [colorScheme]);

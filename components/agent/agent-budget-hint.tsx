@@ -1,4 +1,4 @@
-import { speak } from '@/services/agentName';
+import { useSpeak } from '@/services/agentName';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentBudgetGuide, SkoFyApi } from '@/services/api';
@@ -12,6 +12,8 @@ import { money } from './use-autonomy';
 // professions they book usually cost around them, and a per-job amount that
 // lets the agent hire most applicants — one tap to use it. From past jobs
 // nearby; with too few, providers' hourly rates, shown but never suggested.
+// Then what else is most available nearby, so the limit is set knowing what
+// the agent may book.
 
 interface Props {
   /** The per-job limit as typed (dollars, '' for none). */
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export function AgentBudgetHint({ perJob, onUse, disabled }: Props) {
+  const speak = useSpeak();
   const [guide, setGuide] = useState<AgentBudgetGuide | null>(null);
 
   useEffect(() => {
@@ -55,14 +58,19 @@ export function AgentBudgetHint({ perJob, onUse, disabled }: Props) {
         <TrendingUp size={15} color="#92400E" />
         <ThemedText style={s.title}>What jobs cost near you</ThemedText>
       </View>
-      {rows.map((r) => (
-        <View key={r.profession} style={s.row}>
-          <ThemedText style={s.profession} numberOfLines={1}>{r.profession}</ThemedText>
-          <ThemedText style={s.range}>
-            {money(r.low)}–{money(r.high)}
-            <ThemedText style={s.unit}>{r.basis === 'HOURLY' ? ' an hour' : ' a job'}</ThemedText>
-          </ThemedText>
-        </View>
+      {rows.map((r, i) => (
+        <React.Fragment key={r.profession}>
+          {r.yours === false && rows[i - 1]?.yours !== false && (
+            <ThemedText style={[s.group, i > 0 && s.groupGap]}>{i > 0 ? 'Also near you' : 'Near you'}</ThemedText>
+          )}
+          <View style={s.row}>
+            <ThemedText style={s.profession} numberOfLines={1}>{r.profession}</ThemedText>
+            <ThemedText style={s.range}>
+              {rangeOf(r.low, r.high)}
+              <ThemedText style={s.unit}>{r.basis === 'HOURLY' ? ' an hour' : ' a job'}</ThemedText>
+            </ThemedText>
+          </View>
+        </React.Fragment>
       ))}
       {suggested != null && (covers ? (
         <View style={s.okRow}>
@@ -88,12 +96,19 @@ export function AgentBudgetHint({ perJob, onUse, disabled }: Props) {
   );
 }
 
+/** "$60" when everyone nearby charges the same, "$50–$70" otherwise. */
+function rangeOf(low: string, high: string): string {
+  return Number(low) === Number(high) ? money(low) : `${money(low)}–${money(high)}`;
+}
+
 const s = StyleSheet.create({
   box: { backgroundColor: '#FFFBEB', borderRadius: 14, padding: 12, gap: 8, borderWidth: 1, borderColor: '#FDE68A' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#92400E' },
   muted: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#92400E' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  group: { fontSize: 11, lineHeight: 15, fontFamily: Fonts.poppinsMedium, color: '#92400E', textTransform: 'uppercase', letterSpacing: 0.4 },
+  groupGap: { marginTop: 4 },
   profession: { flex: 1, fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsMedium, color: '#111827' },
   range: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
   unit: { fontSize: 11.5, lineHeight: 16, fontFamily: Fonts.poppins, color: '#6B7280' },

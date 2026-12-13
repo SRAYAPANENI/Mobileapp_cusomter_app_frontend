@@ -1,4 +1,4 @@
-import { agentName } from '@/services/agentName';
+import { useAgentName } from '@/services/agentName';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -41,6 +41,7 @@ const LOOK_ON_DARK: Record<OrbMood, { tile: [string, string]; eye: string; spark
 // views on top so they can blink and look around on the UI thread
 // (reanimated) — a list of them costs the JS thread nothing.
 export function AgentOrb({ size = 44, mood = 'idle', rings = true, onDark = false }: Props) {
+  const agentName = useAgentName();
   const ringA = useSharedValue(0);
   const ringB = useSharedValue(0);
   const glow = useSharedValue(1);
@@ -89,8 +90,8 @@ export function AgentOrb({ size = 44, mood = 'idle', rings = true, onDark = fals
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       accessibilityRole="image"
-      accessibilityLabel={mood === 'working' ? `${agentName()} is working` : mood === 'ready' ? `${agentName()} has a pick`
-        : mood === 'off' ? `${agentName()} is off` : `${agentName()}, your AI agent`}>
+      accessibilityLabel={mood === 'working' ? `${agentName} is working` : mood === 'ready' ? `${agentName} has a pick`
+        : mood === 'off' ? `${agentName} is off` : `${agentName}, your AI agent`}>
       {mood === 'working' && rings && (
         <>
           <PulseRing progress={ringA} size={size} color={c.ring} />

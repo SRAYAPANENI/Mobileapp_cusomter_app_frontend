@@ -870,6 +870,10 @@ export interface AgentAutonomyUpdate {
 export interface AgentName {
   name: string;
   custom: boolean;
+  /** Their first name, as providers see it before the agent's. */
+  owner?: string | null;
+  /** Exactly what providers see, e.g. "Sam's Rez (AI)". */
+  seen_as?: string;
 }
 
 /** What the agent did alone on a job: its hire, and whether it can still be undone. */
@@ -985,7 +989,8 @@ export interface AgentHire {
 /** What the professions they book usually cost nearby, and a per-job limit
  *  that lets the agent hire most applicants (§17). */
 export interface AgentBudgetGuide {
-  professions: { profession: string; basis: 'JOBS' | 'HOURLY'; low: string; high: string; samples: number }[];
+  /** What they book first (yours), then what else is most available nearby. */
+  professions: { profession: string; basis: 'JOBS' | 'HOURLY'; low: string; high: string; samples: number; yours?: boolean }[];
   suggested_per_job: string | null;
 }
 
