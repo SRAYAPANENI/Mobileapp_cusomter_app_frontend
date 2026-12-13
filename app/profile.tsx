@@ -700,7 +700,7 @@ export default function ProfileScreen() {
             </View>
           </View>
           {item.receivedRating.comment && (
-            <ThemedText style={styles.commentText}>"{item.receivedRating.comment}"</ThemedText>
+            <ThemedText style={styles.commentText}>“{item.receivedRating.comment}”</ThemedText>
           )}
           <View style={styles.metricsContainer}>
             {[
@@ -844,6 +844,21 @@ export default function ProfileScreen() {
                 <View style={styles.settingInfo}>
                   <Gift size={20} color="#6B7280" />
                   <ThemedText style={styles.settingLabel}>Credits & account</ThemedText>
+                </View>
+                <ChevronRight size={20} color="#D1D5DB" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.settingItem, { borderBottomWidth: 1, borderBottomColor: '#F3F4F6' }]}
+                onPress={() => {
+                  setIsSettingsOpen(false);
+                  router.push('/payment-methods' as any);
+                }}
+                accessibilityLabel="Payment methods"
+              >
+                <View style={styles.settingInfo}>
+                  <CreditCard size={20} color="#6B7280" />
+                  <ThemedText style={styles.settingLabel}>Payment methods</ThemedText>
                 </View>
                 <ChevronRight size={20} color="#D1D5DB" />
               </TouchableOpacity>
@@ -1055,7 +1070,7 @@ export default function ProfileScreen() {
           <NoInternetState onRetry={() => loadProfile()} />
         ) : profileLoadFailed ? (
           <View style={{ paddingHorizontal: 24, paddingTop: 64, alignItems: 'center', gap: 16 }}>
-            <ThemedText style={{ textAlign: 'center' }}>We couldn't load your profile. Please try again.</ThemedText>
+            <ThemedText style={{ textAlign: 'center' }}>We couldn’t load your profile. Please try again.</ThemedText>
             <TouchableOpacity onPress={() => loadProfile()} style={{ paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, backgroundColor: themeColors.brand }}>
               <ThemedText style={{ fontFamily: Fonts.poppinsBold, color: '#000' }}>Retry</ThemedText>
             </TouchableOpacity>

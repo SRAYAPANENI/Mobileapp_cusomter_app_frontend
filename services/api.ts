@@ -1002,6 +1002,26 @@ export interface AgentBudgetGuide {
 export interface SeveralSkillsGuide extends PriceRange { unit: 'HOUR' | 'DAY' | 'NIGHT'; providers: number; sets_price: string | null }
 
 /** A repeat booking (§13). */
+/** A saved card (skofy-backend app/domain/saved_cards.py). `default` is the
+ * one that pays while the customer is away: regular bookings, Book for me. */
+export interface SavedCard {
+  id: string;
+  brand: string;
+  last4: string;
+  exp_month: number;
+  exp_year: number;
+  expired: boolean;
+  default: boolean;
+}
+
+export interface SavedCards {
+  cards: SavedCard[];
+  /** What pays from the saved card without them, in words ("Book for me"). */
+  relies_on: string[];
+  /** Stripe test keys: "Add test card" is offered. */
+  test_cards: boolean;
+}
+
 export interface Series {
   id: string; title: string; provider_name: string | null; customer_name: string | null;
   cadence: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'; next_at: string; ends_on: string | null;
@@ -2045,6 +2065,18 @@ export const SkoFyApi = {
     }),
     createEphemeralKey: async (): Promise<{ ephemeral_key_secret: string; stripe_customer_id: string }> =>
       request('/payments/ephemeral-key', { method: 'POST' }),
+    // ── Payment methods: saved cards (skofy-backend app/services/saved_card_service.py) ──
+    cards: async (): Promise<SavedCards> => request('/payments/cards') as any,
+    /** Stripe's card form, set up to save a card without paying. */
+    startAddingCard: async (): Promise<{
+      setup_intent_client_secret: string; ephemeral_key_secret: string; stripe_customer_id: string;
+    }> => request('/payments/cards/setup', { method: 'POST' }) as any,
+    /** Stripe test keys only: saves Stripe's test Visa. */
+    addTestCard: async (): Promise<SavedCards> => request('/payments/cards/test', { method: 'POST' }) as any,
+    makeCardDefault: async (cardId: string): Promise<SavedCards> =>
+      request(`/payments/cards/${cardId}/default`, { method: 'POST' }) as any,
+    removeCard: async (cardId: string): Promise<SavedCards> =>
+      request(`/payments/cards/${cardId}`, { method: 'DELETE' }) as any,
     /** Stripe test keys only: pays this open payment with Stripe's test card
      * — testing without a card. The server refuses it everywhere else. */
     payWithTestCard: async (paymentIntentId: string): Promise<{ status: string }> =>

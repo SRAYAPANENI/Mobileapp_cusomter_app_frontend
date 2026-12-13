@@ -4,6 +4,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { AgentAutonomy, AgentAutonomyUpdate, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { CreditCard, MessageCircle, ShieldCheck, Undo2, Wallet, Wrench } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
@@ -173,12 +174,16 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
         )}
         {limitsMissing && <ThemedText style={s.warn}>Set a monthly limit — until then it only suggests.</ThemedText>}
         {!autonomy.has_card && (
-          <View style={s.note}>
+          <TouchableOpacity style={s.note} onPress={() => router.push('/payment-methods' as any)}
+            accessibilityRole="button" accessibilityLabel="Add a card">
             <CreditCard size={15} color="#92400E" />
             <ThemedText style={s.noteText}>
-              No saved card yet. Your card is saved the first time you pay in the app — until then it asks you to pay.
+              No saved card yet — until there is one, it asks you to pay.{' '}
+              <ThemedText style={s.noteLink}>
+                Add a card
+              </ThemedText>
             </ThemedText>
-          </View>
+          </TouchableOpacity>
         )}
       </View>
 
@@ -298,6 +303,7 @@ const s = StyleSheet.create({
   meterHigh: { backgroundColor: '#F97316' },
   note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: '#FFFBEB', borderRadius: 12, padding: 10 },
   noteText: { flex: 1, fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#92400E' },
+  noteLink: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#92400E', textDecorationLine: 'underline' },
   chips: { flexDirection: 'row', gap: 8 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#E5E7EB' },
   notes: {

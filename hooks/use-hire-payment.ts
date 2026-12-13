@@ -7,7 +7,7 @@ import { SkoFyApi, STRIPE_PUBLISHABLE_KEY } from '@/services/api';
 // dev/release mode — those are different axes, and a release build can
 // still be running against Stripe test keys (as it is during this testing
 // phase). Flips itself once STRIPE_PUBLISHABLE_KEY becomes a real pk_live_ key.
-const STRIPE_TEST_MODE = STRIPE_PUBLISHABLE_KEY.startsWith('pk_test_');
+export const STRIPE_TEST_MODE = STRIPE_PUBLISHABLE_KEY.startsWith('pk_test_');
 
 type PaymentResult =
   | { status: 'success' }
@@ -45,7 +45,7 @@ const PAYMENT_ELIGIBILITY_CODES = new Set([
 // rest of the app is locked to light mode (see voice-post-modal.tsx's note on
 // the same constraint) — pin every field here too so this doesn't depend on
 // system theme at all.
-const SKOFY_PAYMENT_SHEET_APPEARANCE = {
+export const SKOFY_PAYMENT_SHEET_APPEARANCE = {
   colors: {
     primary: '#FFCE48',
     background: '#FFFFFF',
