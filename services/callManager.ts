@@ -630,6 +630,8 @@ const JOB_UPDATE_ROUTES: Record<string, JobUpdateRoute> = {
   care_update: '/track-provider',
   // Hired but not paid: book before the provider is freed (MONEY_RULES §14).
   booking_pay: '/track-provider',
+  // A quoted visit's visiting fee still unpaid: the provider waits for it (§2).
+  visit_fee_due: '/track-provider',
   // An online job's meeting link added or changed, or its session about to start.
   meeting_link: '/track-provider',
   // Going to the provider's place soon: the map and directions.

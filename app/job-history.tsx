@@ -19,7 +19,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   DollarSign,
-  Gift,
   Repeat,
   ShieldCheck,
   Star,
@@ -66,6 +65,8 @@ interface JobHistoryItem {
   /** The agreed quote, if there was one — suggested as a repeat booking's limit. */
   lastPrice: number | null;
   status: 'Completed' | 'Disputed' | 'Cancelled';
+  /** The guarantee can still be claimed, or has a claim to follow. */
+  guaranteeOpen: boolean;
   /** As the server sent it (to the microsecond): where the next page starts. */
   createdAt: string;
   review: JobReview | null;           // what customer gave provider
@@ -122,10 +123,11 @@ export default function JobHistoryScreen() {
         id: j.id,
         title: j.title,
         professional: j.assigned_provider?.name ?? 'No provider assigned',
-        date: formatDate(j.updated_at ?? j.created_at),
+        date: formatDate(j.completed_at ?? j.updated_at ?? j.created_at),
         price: `$ ${j.inspection_fee ?? 0}`,
         lastPrice: j.invoice?.final_amount ?? null,
         status: j.status === 'COMPLETED' ? 'Completed' : j.status === 'DISPUTED' ? 'Disputed' : 'Cancelled',
+        guaranteeOpen: j.guarantee_open === true,
         createdAt: j.created_at,
         review: j.review ?? null,
         customer_review: j.customer_review ? {
@@ -207,25 +209,22 @@ export default function JobHistoryScreen() {
         </>
       )}
 
+      {/* A tip is offered with the rating, when the job is done — not
+          again here. The guarantee only while it lasts (or a claim is open). */}
       {item.status === 'Completed' && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity style={[styles.rateBtn, { flex: 1 }]} onPress={() => setTipTarget({ jobId: item.id, providerName: item.professional })}
-            activeOpacity={0.8}>
-            <Gift size={15} color="#111827" />
-            <ThemedText style={styles.rateBtnText}>Tip</ThemedText>
+        <View style={styles.actionRow}>
+          <TouchableOpacity style={styles.actionBtn} activeOpacity={0.8}
+            onPress={() => setRepeatJob({ jobId: item.id, providerName: item.professional, lastPrice: item.lastPrice })}>
+            <Repeat size={15} color={themeColors.textPrimary} />
+            <ThemedText style={styles.actionBtnText}>Book regularly</ThemedText>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.rateBtn, { flex: 1 }]} onPress={() => setGuaranteeJob(item.id)} activeOpacity={0.8}>
-            <ShieldCheck size={15} color="#111827" />
-            <ThemedText style={styles.rateBtnText}>Guarantee</ThemedText>
-          </TouchableOpacity>
+          {item.guaranteeOpen && (
+            <TouchableOpacity style={styles.actionBtn} onPress={() => setGuaranteeJob(item.id)} activeOpacity={0.8}>
+              <ShieldCheck size={15} color={themeColors.textPrimary} />
+              <ThemedText style={styles.actionBtnText}>Guarantee</ThemedText>
+            </TouchableOpacity>
+          )}
         </View>
-      )}
-      {item.status === 'Completed' && (
-        <TouchableOpacity style={styles.rateBtn} activeOpacity={0.8}
-          onPress={() => setRepeatJob({ jobId: item.id, providerName: item.professional, lastPrice: item.lastPrice })}>
-          <Repeat size={15} color="#111827" />
-          <ThemedText style={styles.rateBtnText}>Book regularly</ThemedText>
-        </TouchableOpacity>
       )}
 
       {item.review && (
@@ -240,7 +239,7 @@ export default function JobHistoryScreen() {
           </View>
 
           {item.review.comment && (
-            <ThemedText style={styles.commentBox}>"{item.review.comment}"</ThemedText>
+            <ThemedText style={styles.commentBox}>“{item.review.comment}”</ThemedText>
           )}
 
           <View style={styles.metricsGrid}>
@@ -291,7 +290,7 @@ export default function JobHistoryScreen() {
 
           {item.customer_review.comment && (
             <ThemedText style={[styles.commentBox, { borderLeftWidth: 3, borderLeftColor: '#6366F1' }]}>
-              "{item.customer_review.comment}"
+              “{item.customer_review.comment}”
             </ThemedText>
           )}
 
@@ -351,7 +350,7 @@ export default function JobHistoryScreen() {
       ) : loadError ? (
         <ScrollView refreshControl={refreshControl} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
           <ThemedText style={{ fontFamily: Fonts.poppinsSemiBold, color: themeColors.textSecondary, textAlign: 'center' }}>
-            Couldn't load your job history. Pull down to try again.
+            Couldn’t load your job history. Pull down to try again.
           </ThemedText>
         </ScrollView>
       ) : history.length === 0 ? (
@@ -529,6 +528,28 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     fontSize: 14, lineHeight: 18,
     fontFamily: Fonts.poppinsBold,
     color: '#111827',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: t.border,
+    backgroundColor: t.surface,
+    borderRadius: 14,
+    paddingVertical: 10,
+  },
+  actionBtnText: {
+    fontSize: 13, lineHeight: 17,
+    fontFamily: Fonts.poppinsSemiBold,
+    color: t.textPrimary,
   },
   ratingOverview: {
     flexDirection: 'row',
