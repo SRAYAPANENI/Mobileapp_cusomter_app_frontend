@@ -23,7 +23,7 @@ import { deviceTimeZone } from '@/services/job-shape';
 import { queryClient } from '@/services/query-client';
 import { isOnlineNow } from '@/services/connection';
 import { afterWrite } from '@/services/queries/invalidate';
-import { setAgentName, speak, speakDeep } from '@/services/agentName';
+import { loadAgentName, setAgentName, speak, speakDeep } from '@/services/agentName';
 
 // ─── CONFIG ─────────────────────────────────────────────────────────────────
 const DEV_LAN_IP = '192.168.1.6'; // Your machine's LAN IP for physical device testing
@@ -449,6 +449,10 @@ async function timedFetch(url: string, init: RequestInit, ms = REQUEST_TIMEOUT_M
 
 /** An agent call: its words in the name the customer gave it (services/agentName.ts), errors too. */
 async function agentRequest<T = any>(endpoint: string, options: RequestInit & { skipAuth?: boolean; timeoutMs?: number } = {}): Promise<T> {
+  // The name kept on the phone first: a screen opened straight from a
+  // notification can ask before anything else has read it, and what comes
+  // back would say "Rez" for as long as the screen keeps it.
+  await loadAgentName().catch(() => {});
   try {
     return speakDeep(await request<T>(endpoint, options));
   } catch (err: any) {
