@@ -3,7 +3,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts } from '@/constants/theme';
 import { padBottom, useBottomInset } from '@/hooks/use-bottom-inset';
-import { SKOFY_PAYMENT_SHEET_APPEARANCE, STRIPE_TEST_MODE } from '@/hooks/use-hire-payment';
+import { SKOFY_PAYMENT_SHEET_APPEARANCE } from '@/hooks/use-hire-payment';
 import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { SavedCard, SavedCards, SkoFyApi } from '@/services/api';
 import { useStripe } from '@stripe/stripe-react-native';
@@ -22,8 +22,8 @@ const expiry = (c: SavedCard) => `${String(c.exp_month).padStart(2, '0')}/${Stri
 const listed = (items: string[]) =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 
-/** Testing only (Stripe test keys): save Stripe's test card in one tap, or
- * type one into Stripe's form. Never shown with live keys. */
+/** Testing only (the server on Stripe test keys): save Stripe's test card in
+ * one tap, or type one into Stripe's form. Never shown with live keys. */
 function chooseTestCard(): Promise<'test-card' | 'card' | 'cancel'> {
   return new Promise((resolve) => {
     Alert.alert(
@@ -51,9 +51,9 @@ export default function PaymentMethodsScreen() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback(() => SkoFyApi.payments.cards()
-    .then((d) => { setData(d); setFailed(false); })
-    .catch(() => setFailed(true)), []);
+  const load = useCallback((): Promise<SavedCards | null> => SkoFyApi.payments.cards()
+    .then((d) => { setData(d); setFailed(false); return d; })
+    .catch(() => { setFailed(true); return null; }), []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const refreshControl = usePullRefresh(load);
 
@@ -69,7 +69,8 @@ export default function PaymentMethodsScreen() {
   };
 
   const addCard = async () => {
-    if (STRIPE_TEST_MODE || data?.test_cards) {
+    // The server's say (its test keys), not the app's: only then is the test card accepted.
+    if (data?.test_cards) {
       const way = await chooseTestCard();
       if (way === 'cancel') return;
       if (way === 'test-card') return act('add', () => SkoFyApi.payments.addTestCard(), 'Card not added');
@@ -92,8 +93,12 @@ export default function PaymentMethodsScreen() {
         if (error.code !== 'Canceled') appAlert.show('error', 'Card not added', error.message);
         return;
       }
-      await load();
-      appAlert.show('success', 'Card saved', 'You can use it at checkout, and it can pay while you’re away.', undefined, 2500);
+      const now = await load();
+      // The only card pays while they're away; otherwise their default still does.
+      const only = (now?.cards.length ?? 0) <= 1;
+      appAlert.show('success', 'Card saved', only
+        ? 'You can use it at checkout, and it pays while you’re away — regular bookings and Book for me.'
+        : 'You can pick it at checkout. Tap “Make default” to have it pay while you’re away.', undefined, 3000);
     } catch (err: any) {
       appAlert.show('error', 'Card not added', err?.message ?? 'Please try again.');
     } finally {

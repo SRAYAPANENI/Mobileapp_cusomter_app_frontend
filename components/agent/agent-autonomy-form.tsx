@@ -178,7 +178,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
             accessibilityRole="button" accessibilityLabel="Add a card">
             <CreditCard size={15} color="#92400E" />
             <ThemedText style={s.noteText}>
-              No saved card yet — until there is one, it asks you to pay.{' '}
+              No card it can pay with yet — until there is one, it asks you to pay.{' '}
               <ThemedText style={s.noteLink}>
                 Add a card
               </ThemedText>
