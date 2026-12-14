@@ -20,12 +20,12 @@ const zone = () => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; }
 };
 
-export function AgentQuietHours({ disabled }: { disabled?: boolean }) {
+export function AgentQuietHours({ disabled, reloadKey }: { disabled?: boolean; reloadKey?: number }) {
   const [quiet, setQuiet] = useState<Quiet | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { SkoFyApi.agent.quietHours().then(setQuiet).catch(() => {}); }, []);
+  useEffect(() => { SkoFyApi.agent.quietHours().then(setQuiet).catch(() => {}); }, [reloadKey]);
 
   const choose = async (p: (typeof PRESETS)[number]) => {
     if (!quiet || saving) return;
