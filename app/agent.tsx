@@ -14,7 +14,7 @@ import { Fonts } from '@/constants/theme';
 import { liveBoardOn, setLiveBoard, syncAgentBoard } from '@/services/agentBoard';
 import { AgentSettings, JobAgent, SkoFyApi } from '@/services/api';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { BellRing, ChevronLeft, Hand, ShieldCheck, Sparkles, Timer } from 'lucide-react-native';
+import { BellRing, ChevronLeft, Hand, Power, ShieldCheck, Sparkles, Timer } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, NativeScrollEvent, NativeSyntheticEvent, Platform, RefreshControl, ScrollView, StyleSheet, Switch,
@@ -44,6 +44,7 @@ export default function AgentScreen() {
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [turningOn, setTurningOn] = useState(false);
+  const [turningOff, setTurningOff] = useState(false);
   const [live, setLive] = useState(true);
 
   const load = useCallback(async (pull = false) => {
@@ -134,6 +135,24 @@ export default function AgentScreen() {
     }
   };
 
+  // Off from the card itself, as it's turned on there — the switch in
+  // "How it chooses" does the same. Settings are kept for next time.
+  const turnOff = async () => {
+    if (!settings) return;
+    setTurningOff(true);
+    try {
+      const kept = await SkoFyApi.agent.updateSettings({ ...settings, enabled: false });
+      setSettings(kept);
+      appAlert.show('info', speak('Your agent is off'), "It won't suggest or book anyone. Turn it on again any time.",
+        undefined, 3500);
+      load();
+    } catch (err: any) {
+      appAlert.show('error', 'Not turned off', err?.message ?? 'Please try again.');
+    } finally {
+      setTurningOff(false);
+    }
+  };
+
   const replaceJob = (next: JobAgent) => setJobs((all) => all.map((j) => (j.job_id === next.job_id ? next : j)));
   const sorted = useMemo(() => {
     // What needs the customer first, then what it's working on, then the rest.
@@ -173,6 +192,14 @@ export default function AgentScreen() {
                 <ThemedText style={s.heroKicker}>Your AI hiring agent</ThemedText>
                 <ThemedText style={s.heroTitle} numberOfLines={1}>{agentName}</ThemedText>
               </View>
+              {settings?.enabled && (
+                <TouchableOpacity style={s.offBtn} onPress={turnOff} disabled={turningOff || draft.saving}
+                  accessibilityRole="button" accessibilityLabel={speak('Turn off your agent')} hitSlop={6}>
+                  {turningOff ? <ActivityIndicator size="small" color="#E5E7EB" /> : (
+                    <><Power size={13} color="#E5E7EB" /><ThemedText style={s.offText}>Turn off</ThemedText></>
+                  )}
+                </TouchableOpacity>
+              )}
             </View>
             <ThemedText style={s.heroStatus}>{status}</ThemedText>
             {!settings?.enabled && (
@@ -289,6 +316,11 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46,
     borderRadius: 14, backgroundColor: '#FFCE48',
   },
+  offBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 11,
+    borderRadius: 999, borderWidth: 1, borderColor: '#374151', backgroundColor: '#1F2937',
+  },
+  offText: { fontSize: 12, lineHeight: 16, fontFamily: Fonts.poppinsSemiBold, color: '#E5E7EB' },
   heroCtaText: { fontSize: 15, lineHeight: 20, fontFamily: Fonts.poppinsBold, color: '#111827' },
   trust: { flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: '#1F2937', paddingTop: 12 },
   trustItem: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
