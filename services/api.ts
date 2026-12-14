@@ -988,6 +988,8 @@ export interface AgentHire {
   headline: string;
   detail: string | null;
   mood: 'WORKING' | 'WAITING' | 'NEEDS_YOU' | 'DONE' | 'STOPPED';
+  /** Done, cancelled or disputed (by status): in Finished, paged. */
+  finished?: boolean;
   /** Where the next page of finished ones starts (with job_id). */
   sort_at?: string;
 }

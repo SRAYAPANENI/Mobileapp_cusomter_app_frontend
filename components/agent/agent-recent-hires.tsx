@@ -31,7 +31,10 @@ const REFRESH_MS = 15_000;
 const FIRST_FINISHED = 10;
 const MORE_FINISHED = 20;
 
-const finished = (h: AgentHire) => h.mood === 'DONE' || h.mood === 'STOPPED';
+// By the job's status, as the server pages them — a finished job waiting
+// for their rating "needs you", but it's finished. (An older server without
+// the flag: by mood.)
+const finished = (h: AgentHire) => h.finished ?? (h.mood === 'DONE' || h.mood === 'STOPPED');
 
 /** `nearEnd` changes each time the screen is scrolled near its bottom: the
  *  next finished ones are loaded then, if there are more. */
@@ -73,7 +76,8 @@ export function AgentRecentHires({ nearEnd = 0 }: { nearEnd?: number }) {
     SkoFyApi.agent.finishedHires(from.sort_at, from.job_id, MORE_FINISHED)
       .then((page) => {
         olderLoaded.current = true;
-        more.current = page.length >= MORE_FINISHED;
+        // A page always starts after `from`; getting it back would ask the same page forever.
+        more.current = page.length >= MORE_FINISHED && !page.some((h) => h.job_id === from.job_id);
         setOlder((o) => [...o, ...page]);
       })
       .catch(() => {})

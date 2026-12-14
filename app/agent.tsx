@@ -15,7 +15,7 @@ import { liveBoardOn, setLiveBoard, syncAgentBoard } from '@/services/agentBoard
 import { AgentSettings, JobAgent, SkoFyApi } from '@/services/api';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { BellRing, ChevronLeft, Hand, ShieldCheck, Sparkles, Timer } from 'lucide-react-native';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, NativeScrollEvent, NativeSyntheticEvent, Platform, RefreshControl, ScrollView, StyleSheet, Switch,
   TouchableOpacity, View,
@@ -109,6 +109,14 @@ export default function AgentScreen() {
     onSaved: (kept) => { setSettings(kept); load(); },
     onMessage: (kind, title, message) => appAlert.show(kind, title, message, undefined, 3500),
   });
+
+  // Book for me switched off before saving: limits filled in for it go too —
+  // they're only ever saved through the review (agent-review-sheet.tsx).
+  const booking = booksAnywhere(draft.draft);
+  const { suggested: limitsSuggested, dropSuggested } = autonomyDraft;
+  useEffect(() => {
+    if (!booking && limitsSuggested) dropSuggested();
+  }, [booking, limitsSuggested, dropSuggested]);
 
   const turnOn = async () => {
     if (!settings) return;

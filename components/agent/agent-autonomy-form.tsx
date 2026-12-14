@@ -105,17 +105,36 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
       });
     }
   };
-  /** Book for me turned on with no limits: both filled in, to review and save. */
-  const prefill = (perJob: string, monthly: string, source: SuggestedLimits['source']) => {
-    setDraft((d) => (d ? { ...d, perJob, monthly } : d));
-    setSuggested({ perJob: true, monthly: true, source });
+  /** Book for me turned on with limits missing: those filled in (null:
+   *  left as they are), to review and save. */
+  const prefill = (perJob: string | null, monthly: string | null, source: SuggestedLimits['source']) => {
+    if (perJob == null && monthly == null) return;
+    setDraft((d) => (d ? { ...d, perJob: perJob ?? d.perJob, monthly: monthly ?? d.monthly } : d));
+    setSuggested({ perJob: perJob != null, monthly: monthly != null, source });
     setError(null);
+  };
+  /** Book for me switched off again: amounts filled in for it (not typed)
+   *  go back to what's saved — never saved unseen behind the review. */
+  const dropSuggested = () => {
+    if (!suggested) return;
+    setDraft((d) => (d && saved ? {
+      ...d, perJob: suggested.perJob ? saved.perJob : d.perJob, monthly: suggested.monthly ? saved.monthly : d.monthly,
+    } : d));
+    setSuggested(null);
   };
   const undo = () => { setDraft(saved); setSuggested(null); setError(null); };
   /** Their person was asked, or said yes: kept already, so the draft takes it as saved. */
   const adoptContact = (kept: AgentAutonomy) => {
     setDraft((d) => (d ? { ...d, contactName: kept.contact_name ?? '', contactPhone: kept.contact_phone ?? '', textCodes: kept.text_codes } : d));
     setAutonomy(kept);
+  };
+
+  /** Before the review: false (the reason shown under the section) when
+   *  saving would be refused, so the review never shows limits that can't be. */
+  const check = (): boolean => {
+    const problem = draft && autonomy && dirty ? problemWith(draft, autonomy) : null;
+    setError(problem);
+    return !problem;
   };
 
   /** Saves if changed. Throws with the reason, shown under the section. */
@@ -141,7 +160,7 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
     }
   };
 
-  return { autonomy, draft, set, dirty, undo, save, error, adoptContact, suggested, prefill };
+  return { autonomy, draft, set, dirty, undo, save, error, adoptContact, suggested, prefill, dropSuggested, check };
 }
 
 /** Letting providers in — someone at home, nobody home — without the spending
@@ -171,9 +190,16 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
   useEffect(() => {
     if (filledIn.current || !handsOff || !autonomy?.available || !draft || !guide?.starting) return;
     filledIn.current = true;
-    if (autonomy.per_job_limit != null || autonomy.monthly_limit != null) return;
-    if (draft.perJob.trim() || draft.monthly.trim()) return;
-    a.prefill(asText(guide.starting.per_job), asText(guide.starting.monthly), guide.starting.source);
+    const start = guide.starting;
+    // Each one missing (not saved, not typed) is filled in; one of their own stays.
+    const perJobMissing = autonomy.per_job_limit == null && !draft.perJob.trim();
+    const monthlyMissing = autonomy.monthly_limit == null && !draft.monthly.trim();
+    const ownPerJob = amount(draft.perJob);
+    const ownMonthly = amount(draft.monthly);
+    // Never a month below the per-job limit they chose, nor a job above their month.
+    const monthly = Math.max(Number(start.monthly), ownPerJob ?? 0);
+    const perJob = Math.min(Number(start.per_job), ownMonthly ?? Number.POSITIVE_INFINITY);
+    a.prefill(perJobMissing ? asText(String(perJob)) : null, monthlyMissing ? asText(String(monthly)) : null, start.source);
   }, [a, autonomy, draft, guide, handsOff]);
   if (!autonomy?.available || !draft) return null;
   const monthly = amount(draft.monthly);

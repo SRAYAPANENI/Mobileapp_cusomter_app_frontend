@@ -415,7 +415,8 @@ export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
         <TouchableOpacity style={s.discard} onPress={undoAll} disabled={saving} accessibilityRole="button">
           <ThemedText style={s.discardText}>Undo</ThemedText>
         </TouchableOpacity>
-        <TouchableOpacity style={s.save} onPress={needsReview ? () => setReviewing(true) : saveAll} disabled={saving}
+        <TouchableOpacity style={s.save} onPress={needsReview ? () => { if (a?.check()) setReviewing(true); } : saveAll}
+          disabled={saving}
           accessibilityRole="button">
           {saving ? <ActivityIndicator size="small" color="#111827" /> : (
             <>
