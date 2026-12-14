@@ -10,6 +10,7 @@ import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'r
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { PATIENCE_DETAIL, PATIENCE_LABEL } from './agent-format';
 import type { AutonomyDraft } from './agent-autonomy-form';
+import { AgentReviewSheet } from './agent-review-sheet';
 
 const MAX_WISHES = 500;
 const RATINGS: { value: number | null; label: string }[] = [
@@ -376,7 +377,12 @@ function MainChoice({ on, title, text, icon, onPress, disabled, divider }: {
 export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
   const speak = useSpeak();
   const [busy, setBusy] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   if (!d.dirty && !a?.dirty) return null;
+  // Book for me about to start for the first time, or with limits filled in
+  // for them: everything it will do alone is reviewed first (§21).
+  const needsReview = !!a?.autonomy?.available && booksAnywhere(d.draft)
+    && (!!a.suggested || !booksAnywhere(draftOf(d.settings)));
   const { draft, openJobs } = d;
   const saving = d.saving || busy;
   const undoAll = () => { d.undo(); a?.undo(); };
@@ -409,7 +415,8 @@ export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
         <TouchableOpacity style={s.discard} onPress={undoAll} disabled={saving} accessibilityRole="button">
           <ThemedText style={s.discardText}>Undo</ThemedText>
         </TouchableOpacity>
-        <TouchableOpacity style={s.save} onPress={saveAll} disabled={saving} accessibilityRole="button">
+        <TouchableOpacity style={s.save} onPress={needsReview ? () => setReviewing(true) : saveAll} disabled={saving}
+          accessibilityRole="button">
           {saving ? <ActivityIndicator size="small" color="#111827" /> : (
             <>
               <Check size={16} color="#111827" />
@@ -418,6 +425,11 @@ export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
           )}
         </TouchableOpacity>
       </View>
+      {a && (
+        <AgentReviewSheet visible={reviewing} mainMode={d.draft.default_mode} byProfession={d.draft.by_profession} a={a}
+          onClose={() => setReviewing(false)}
+          onConfirm={() => { setReviewing(false); saveAll(); }} />
+      )}
     </Animated.View>
   );
 }

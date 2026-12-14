@@ -988,6 +988,8 @@ export interface AgentHire {
   headline: string;
   detail: string | null;
   mood: 'WORKING' | 'WAITING' | 'NEEDS_YOU' | 'DONE' | 'STOPPED';
+  /** Where the next page of finished ones starts (with job_id). */
+  sort_at?: string;
 }
 
 /** What the professions they book usually cost nearby, and a per-job limit
@@ -996,12 +998,14 @@ export interface AgentBudgetGuide {
   /** What they book first (yours), then what else is most available nearby. */
   professions: { profession: string; basis: 'JOBS' | 'HOURLY'; low: string; high: string; samples: number; yours?: boolean }[];
   suggested_per_job: string | null;
+  /** What Book for me's limits are filled in with when none are set — from
+   * prices near them, else starter amounts. Reviewed before it's saved. */
+  starting?: { per_job: string; monthly: string; source: 'NEARBY' | 'STARTER' };
 }
 
 /** Several skills charged by time, nearby (price_guide several_skills_guide). */
 export interface SeveralSkillsGuide extends PriceRange { unit: 'HOUR' | 'DAY' | 'NIGHT'; providers: number; sets_price: string | null }
 
-/** A repeat booking (§13). */
 /** A saved card (skofy-backend app/domain/saved_cards.py). `default` is the
  * one that pays while the customer is away: regular bookings, Book for me. */
 export interface SavedCard {
@@ -1022,6 +1026,7 @@ export interface SavedCards {
   test_cards: boolean;
 }
 
+/** A repeat booking (§13). */
 export interface Series {
   id: string; title: string; provider_name: string | null; customer_name: string | null;
   cadence: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'; next_at: string; ends_on: string | null;
@@ -1392,8 +1397,11 @@ export const SkoFyApi = {
     /** Why it chose who it chose on this job (null: no pick standing). */
     why: async (jobId: string): Promise<AgentPickWhy | null> => agentRequest(`/jobs/${jobId}/agent/why`),
 
-    /** Their latest jobs where its pick was hired. */
+    /** Jobs where its pick was hired: every one still going, then the first finished ones. */
     hires: async (): Promise<AgentHire[]> => agentRequest('/customers/me/agent/hires'),
+    /** The next finished ones, after the last one shown (its sort_at and job_id). */
+    finishedHires: async (before: string, beforeId: string, limit = 20): Promise<AgentHire[]> =>
+      agentRequest(`/customers/me/agent/hires/finished?before=${encodeURIComponent(before)}&before_id=${beforeId}&limit=${limit}`),
 
     /** Good providers it offers to keep coming, on the rhythm they keep (§18). */
     repeatOffers: async (): Promise<AgentRepeatOffer[]> => agentRequest('/customers/me/agent/repeat-offers'),

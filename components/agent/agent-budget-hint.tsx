@@ -22,15 +22,20 @@ interface Props {
   disabled?: boolean;
 }
 
-export function AgentBudgetHint({ perJob, onUse, disabled }: Props) {
-  const speak = useSpeak();
+/** The budget guide, asked once per screen for both the hint and the limits
+ *  filled in when Book for me is turned on (agent-autonomy-form.tsx). */
+export function useBudgetGuide(): AgentBudgetGuide | null {
   const [guide, setGuide] = useState<AgentBudgetGuide | null>(null);
-
   useEffect(() => {
     let live = true;
     SkoFyApi.agent.budgetGuide().then((g) => { if (live) setGuide(g); }).catch(() => {});
     return () => { live = false; };
   }, []);
+  return guide;
+}
+
+export function AgentBudgetHint({ guide, perJob, onUse, disabled }: Props & { guide: AgentBudgetGuide | null }) {
+  const speak = useSpeak();
 
   if (!guide) return null;
   const rows = guide.professions;

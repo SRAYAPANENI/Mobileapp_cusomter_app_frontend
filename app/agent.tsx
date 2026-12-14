@@ -15,14 +15,17 @@ import { liveBoardOn, setLiveBoard, syncAgentBoard } from '@/services/agentBoard
 import { AgentSettings, JobAgent, SkoFyApi } from '@/services/api';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { BellRing, ChevronLeft, Hand, ShieldCheck, Sparkles, Timer } from 'lucide-react-native';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Switch, TouchableOpacity, View,
+  ActivityIndicator, NativeScrollEvent, NativeSyntheticEvent, Platform, RefreshControl, ScrollView, StyleSheet, Switch,
+  TouchableOpacity, View,
 } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Tab = 'jobs' | 'settings';
+// How close to the bottom loads the next finished jobs.
+const NEAR_END_PX = 600;
 
 // The customer's hiring agent, in one place (docs/AI_CUSTOMER_AGENT_DESIGN.md
 // §12): what it's doing on each open job right now, and how it chooses.
@@ -89,6 +92,17 @@ export default function AgentScreen() {
        needs && `${needs} need${needs === 1 ? 's' : ''} you`].filter(Boolean).join(' · ')
       || 'Ready. It starts the moment you post a job.';
 
+  // Near the bottom: the finished jobs load their next page (AgentRecentHires).
+  // Once per content height, so one scroll asks once.
+  const [nearEnd, setNearEnd] = useState(0);
+  const askedAt = useRef(0);
+  const onScroll = ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const height = e.contentSize.height;
+    if (e.layoutMeasurement.height + e.contentOffset.y < height - NEAR_END_PX || askedAt.current === height) return;
+    askedAt.current = height;
+    setNearEnd((n) => n + 1);
+  };
+
   const draft = useAgentDraft({
     settings: settings ?? { enabled: false, wishes: null, min_rating: null, patience: 'BALANCED', by_profession: {} },
     openJobs: activeJobs,
@@ -141,6 +155,7 @@ export default function AgentScreen() {
         </View>
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.body, { paddingBottom: 140 + insets.bottom }]}
+          onScroll={onScroll} scrollEventThrottle={200}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor="#FFCE48" colors={['#FFCE48']} />}>
 
           <Animated.View entering={FadeInDown} style={s.hero}>
@@ -205,7 +220,7 @@ export default function AgentScreen() {
               ))
             )}
             <AgentRepeatOffers />
-            <AgentRecentHires />
+            <AgentRecentHires nearEnd={nearEnd} />
           </>) : (
             <>
               <AgentNameCard disabled={draft.saving} />

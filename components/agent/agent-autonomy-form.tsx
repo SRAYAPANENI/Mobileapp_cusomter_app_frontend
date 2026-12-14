@@ -5,10 +5,10 @@ import { Fonts } from '@/constants/theme';
 import { AgentAutonomy, AgentAutonomyUpdate, SkoFyApi } from '@/services/api';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { CreditCard, MessageCircle, ShieldCheck, Undo2, Wallet, Wrench } from 'lucide-react-native';
+import { CreditCard, MessageCircle, ShieldCheck, Sparkles, Undo2, Wallet, Wrench } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
-import { AgentBudgetHint } from './agent-budget-hint';
+import { AgentBudgetHint, useBudgetGuide } from './agent-budget-hint';
 import { AgentTrustedContact } from './agent-trusted-contact';
 import { money, setAutonomy } from './use-autonomy';
 
@@ -69,9 +69,14 @@ function problemWith(d: Draft, saved: AgentAutonomy): string | null {
 
 export type AutonomyDraft = ReturnType<typeof useAutonomyDraft>;
 
+/** Limits filled in for the customer (not typed): which ones, and from what.
+ *  Shown as "Suggested" until they change it, and in the review before saving. */
+export interface SuggestedLimits { perJob: boolean; monthly: boolean; source: 'NEARBY' | 'STARTER' }
+
 export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
   const [draft, setDraft] = useState<Draft | null>(autonomy ? draftOf(autonomy) : null);
   const [error, setError] = useState<string | null>(null);
+  const [suggested, setSuggested] = useState<SuggestedLimits | null>(null);
   const saved = useMemo(() => (autonomy ? draftOf(autonomy) : null), [autonomy]);
   // New from the server (saved, or their person confirmed): what they changed
   // and haven't saved stays, the rest is taken as it now is.
@@ -88,8 +93,25 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
     setError(null);
   }, [saved]);
   const dirty = !!draft && !!saved && JSON.stringify(draft) !== JSON.stringify(saved);
-  const set = (patch: Partial<Draft>) => { setDraft((d) => (d ? { ...d, ...patch } : d)); setError(null); };
-  const undo = () => { setDraft(saved); setError(null); };
+  const set = (patch: Partial<Draft>) => {
+    setDraft((d) => (d ? { ...d, ...patch } : d));
+    setError(null);
+    // A limit they typed is theirs, not a suggestion any more.
+    if ('perJob' in patch || 'monthly' in patch) {
+      setSuggested((g) => {
+        if (!g) return g;
+        const next = { ...g, perJob: g.perJob && !('perJob' in patch), monthly: g.monthly && !('monthly' in patch) };
+        return next.perJob || next.monthly ? next : null;
+      });
+    }
+  };
+  /** Book for me turned on with no limits: both filled in, to review and save. */
+  const prefill = (perJob: string, monthly: string, source: SuggestedLimits['source']) => {
+    setDraft((d) => (d ? { ...d, perJob, monthly } : d));
+    setSuggested({ perJob: true, monthly: true, source });
+    setError(null);
+  };
+  const undo = () => { setDraft(saved); setSuggested(null); setError(null); };
   /** Their person was asked, or said yes: kept already, so the draft takes it as saved. */
   const adoptContact = (kept: AgentAutonomy) => {
     setDraft((d) => (d ? { ...d, contactName: kept.contact_name ?? '', contactPhone: kept.contact_phone ?? '', textCodes: kept.text_codes } : d));
@@ -110,6 +132,7 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
     };
     try {
       const kept = await SkoFyApi.agent.updateAutonomy(body);
+      setSuggested(null);
       setAutonomy(kept);
       return kept;
     } catch (err: any) {
@@ -118,7 +141,7 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
     }
   };
 
-  return { autonomy, draft, set, dirty, undo, save, error, adoptContact };
+  return { autonomy, draft, set, dirty, undo, save, error, adoptContact, suggested, prefill };
 }
 
 /** Letting providers in — someone at home, nobody home — without the spending
@@ -139,7 +162,19 @@ export function AgentHomeAccess({ a, disabled }: { a: AutonomyDraft; disabled?: 
  *  the main choice while "Book for me" is in use anywhere. */
 export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft; handsOff: number; disabled?: boolean }) {
   const speak = useSpeak();
-  const { autonomy, draft, set, error } = a;
+  const { autonomy, draft, set, error, suggested } = a;
+  const guide = useBudgetGuide();
+  // Book for me chosen with no limits saved or typed: both filled in, once
+  // per visit (cleared by hand, they stay cleared). Nothing is spent until
+  // they review and save them (agent-review-sheet.tsx).
+  const filledIn = useRef(false);
+  useEffect(() => {
+    if (filledIn.current || !handsOff || !autonomy?.available || !draft || !guide?.starting) return;
+    filledIn.current = true;
+    if (autonomy.per_job_limit != null || autonomy.monthly_limit != null) return;
+    if (draft.perJob.trim() || draft.monthly.trim()) return;
+    a.prefill(asText(guide.starting.per_job), asText(guide.starting.monthly), guide.starting.source);
+  }, [a, autonomy, draft, guide, handsOff]);
   if (!autonomy?.available || !draft) return null;
   const monthly = amount(draft.monthly);
   const spent = Number(autonomy.spent_this_month || 0);
@@ -161,11 +196,22 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
             </ThemedText>
           </View>
         </View>
+        {suggested && (
+          <View style={s.suggested} accessibilityRole="text">
+            <Sparkles size={14} color="#1D4ED8" />
+            <ThemedText style={s.suggestedText}>
+              {suggested.source === 'NEARBY'
+                ? 'Filled in for you from what jobs cost near you.'
+                : 'Starter limits — there aren’t enough jobs near you yet to suggest from.'}
+              {' '}Change them if you like; you’ll review everything before it’s saved.
+            </ThemedText>
+          </View>
+        )}
         <View style={s.limits}>
           <LimitField label="Usual per job" value={draft.perJob} onChange={(t) => set({ perJob: t })} disabled={disabled} />
           <LimitField label="A month" value={draft.monthly} onChange={(t) => set({ monthly: t })} disabled={disabled} />
         </View>
-        <AgentBudgetHint perJob={draft.perJob} onUse={(v) => set({ perJob: v })} disabled={disabled} />
+        <AgentBudgetHint guide={guide} perJob={draft.perJob} onUse={(v) => set({ perJob: v })} disabled={disabled} />
         {monthly != null && (
           <View style={s.meterWrap} accessibilityLabel={`${money(spent)} of ${money(monthly)} used this month`}>
             <View style={s.meter}><View style={[s.meterFill, { width: `${Math.round(used * 100)}%` }, used > 0.85 && s.meterHigh]} /></View>
@@ -303,6 +349,8 @@ const s = StyleSheet.create({
   meterHigh: { backgroundColor: '#F97316' },
   note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: '#FFFBEB', borderRadius: 12, padding: 10 },
   noteText: { flex: 1, fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#92400E' },
+  suggested: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: '#EFF6FF', borderRadius: 12, padding: 10 },
+  suggestedText: { flex: 1, fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppins, color: '#1E3A8A' },
   noteLink: { fontSize: 12, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#92400E', textDecorationLine: 'underline' },
   chips: { flexDirection: 'row', gap: 8 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: '#E5E7EB' },

@@ -5,8 +5,8 @@ import { AgentHire, SkoFyApi } from '@/services/api';
 import { openJobScreen } from '@/services/jobScreens';
 import { useFocusEffect } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
-import React, { useCallback, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { AgentOrb, OrbMood } from './agent-orb';
 import { AgentPickWhy } from './agent-pick-why';
@@ -15,7 +15,8 @@ import { AgentPickWhy } from './agent-pick-why';
 // AI_CUSTOMER_AGENT_DESIGN.md §17): a hire isn't where the agent's work ends,
 // so the job stays — its steps, what the agent is doing on it now (the visit
 // fee it paid, the inspection it's watching, the quote it's checking, paying
-// or handing back), and why it chose that provider. Finished jobs stay two weeks.
+// or handing back), and why it chose that provider. Finished jobs follow,
+// newest first, more loaded as the customer scrolls (`nearEnd`).
 
 const LOOK: Record<AgentHire['mood'], { orb: OrbMood; color: string; tint: string; label: string }> = {
   WORKING: { orb: 'working', color: '#B45309', tint: '#FEF3C7', label: 'On it' },
@@ -26,30 +27,83 @@ const LOOK: Record<AgentHire['mood'], { orb: OrbMood; color: string; tint: strin
 };
 
 const REFRESH_MS = 15_000;
+// The server's first page of finished ones (FINISHED_PAGE), then each next one.
+const FIRST_FINISHED = 10;
+const MORE_FINISHED = 20;
 
-export function AgentRecentHires() {
-  const [hires, setHires] = useState<AgentHire[]>([]);
+const finished = (h: AgentHire) => h.mood === 'DONE' || h.mood === 'STOPPED';
+
+/** `nearEnd` changes each time the screen is scrolled near its bottom: the
+ *  next finished ones are loaded then, if there are more. */
+export function AgentRecentHires({ nearEnd = 0 }: { nearEnd?: number }) {
+  // The first load (every job going, the first finished ones), refreshed
+  // every 15 s; and the older finished ones loaded since, kept as they are.
+  const [top, setTop] = useState<AgentHire[]>([]);
+  const [older, setOlder] = useState<AgentHire[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // Read by the scroll effect without re-running it.
+  const more = useRef(false);
+  const busy = useRef(false);
+  const olderLoaded = useRef(false);
+  const last = useRef<AgentHire | null>(null);
 
   useFocusEffect(useCallback(() => {
     let live = true;
-    const load = () => SkoFyApi.agent.hires().then((h) => { if (live) setHires(h); }).catch(() => {});
+    const load = () => SkoFyApi.agent.hires().then((h) => {
+      if (!live) return;
+      setTop(h);
+      // Until an older page is loaded, the first page says whether there are more.
+      if (!olderLoaded.current) more.current = h.filter(finished).length >= FIRST_FINISHED;
+    }).catch(() => {});
     load();
     const timer = setInterval(load, REFRESH_MS);
     return () => { live = false; clearInterval(timer); };
   }, []));
 
-  if (!hires.length) return null;
-  const going = hires.filter((h) => h.mood !== 'DONE' && h.mood !== 'STOPPED');
-  const past = hires.filter((h) => h.mood === 'DONE' || h.mood === 'STOPPED');
+  const going = top.filter((h) => !finished(h));
+  const past = onceEach([...top.filter(finished), ...older], new Set(going.map((h) => h.job_id)));
+  // Where the next page starts: the last one on screen.
+  useEffect(() => { last.current = past[past.length - 1] ?? null; });
 
+  useEffect(() => {
+    const from = last.current;
+    if (!nearEnd || !more.current || busy.current || !from?.sort_at) return;
+    busy.current = true;
+    setLoadingMore(true);
+    SkoFyApi.agent.finishedHires(from.sort_at, from.job_id, MORE_FINISHED)
+      .then((page) => {
+        olderLoaded.current = true;
+        more.current = page.length >= MORE_FINISHED;
+        setOlder((o) => [...o, ...page]);
+      })
+      .catch(() => {})
+      .finally(() => { busy.current = false; setLoadingMore(false); });
+  }, [nearEnd]);
+
+  if (!going.length && !past.length) return null;
   return (
     <View style={s.wrap}>
       {going.length > 0 && <ThemedText style={s.section}>After the hire</ThemedText>}
       {going.map((h, i) => <HireCard key={h.job_id} hire={h} index={i} />)}
-      {past.length > 0 && <ThemedText style={s.section}>Recently finished</ThemedText>}
+      {past.length > 0 && <ThemedText style={s.section}>Finished</ThemedText>}
       {past.map((h, i) => <HireCard key={h.job_id} hire={h} index={going.length + i} />)}
+      {loadingMore && <ActivityIndicator style={{ marginVertical: 12 }} color="#111827" />}
     </View>
   );
+}
+
+/** Each job once, in order, leaving out those in `skip` — a job can be in
+ *  the first page and an older one (a refresh moved the page), or finish
+ *  while shown as going. */
+function onceEach(hires: AgentHire[], skip: Set<string>): AgentHire[] {
+  const seen = new Set(skip);
+  const out: AgentHire[] = [];
+  for (const h of hires) {
+    if (seen.has(h.job_id)) continue;
+    seen.add(h.job_id);
+    out.push(h);
+  }
+  return out;
 }
 
 function HireCard({ hire: h, index }: { hire: AgentHire; index: number }) {
