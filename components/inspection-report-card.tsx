@@ -5,8 +5,9 @@ import { Image } from 'expo-image';
 import { usePhotoPicker } from '@/components/photo-picker';
 import { Camera, CheckCircle2, ClipboardCheck, ShieldAlert, X } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Popup } from '@/components/popup';
 import { useButtonRowFit } from '@/hooks/use-button-row-fit';
@@ -33,9 +34,12 @@ interface Props {
 // nothing: it was in this same app); "Not done yet" sends the provider back
 // to it; "It wasn't done" holds the fee for support.
 export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disputed, onChanged, onError }: Props) {
-  // A long report starts folded, so "Is the inspection done?" stays in view
-  // under it instead of far down a panel that's only part of the screen.
-  const [open, setOpen] = useState(false);
+  // A long report stays folded in the card, so "Is the inspection done?"
+  // sits right under it; the whole report opens in its own reader. Opening
+  // it in place made the job panel (part of the screen, over the map, with
+  // the quote under it) too long to get through on Android.
+  const [reading, setReading] = useState(false);
+  const insets = useSafeAreaInsets();
   const long = isLong(report?.findings);
   const fit = useButtonRowFit();
   const [busy, setBusy] = useState<'yes' | 'no' | null>(null);
@@ -86,10 +90,10 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
       </View>
       {!!report?.findings && (
         <>
-          <Text style={s.findings} numberOfLines={long && !open ? SHORT_LINES : undefined}>{report.findings}</Text>
+          <Text style={s.findings} numberOfLines={long ? SHORT_LINES : undefined}>{report.findings}</Text>
           {long && (
-            <TouchableOpacity onPress={() => setOpen((o) => !o)} accessibilityRole="button" hitSlop={8}>
-              <Text style={s.more}>{open ? 'Show less' : 'Read the whole report'}</Text>
+            <TouchableOpacity onPress={() => setReading(true)} accessibilityRole="button" hitSlop={8}>
+              <Text style={s.more}>Read the whole report</Text>
             </TouchableOpacity>
           )}
         </>
@@ -131,6 +135,39 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
           </TouchableOpacity>
         </>
       )}
+
+      {/* The whole report: a sheet of its own that scrolls by itself. */}
+      <Popup closeOn="back" visible={reading} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent
+        onClose={() => setReading(false)}>
+        <View style={s.readerOverlay}>
+          <View style={[s.reader, { paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 16) + 12 }]}>
+            <View style={s.readerHandle} />
+            <View style={s.readerHeader}>
+              <ClipboardCheck size={18} color="#111827" />
+              <Text style={s.readerTitle}>Inspection report</Text>
+              <TouchableOpacity onPress={() => setReading(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
+                <X size={20} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={s.readerScroll} contentContainerStyle={{ paddingBottom: 8 }} showsVerticalScrollIndicator>
+              <Text style={s.readerText} selectable>{report?.findings}</Text>
+              {!!report?.result && (
+                <Text style={s.result}>{report.result === 'NO_WORK' ? 'No work needed' : 'Work needed — a quote follows'}</Text>
+              )}
+              {!!report?.photos?.length && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }}>
+                  {report.photos.map((p) => (
+                    <Image key={p.url} source={{ uri: p.url }} style={s.readerPhoto} contentFit="cover" />
+                  ))}
+                </ScrollView>
+              )}
+            </ScrollView>
+            <TouchableOpacity style={s.primary} onPress={() => setReading(false)} accessibilityRole="button">
+              <Text style={s.primaryText}>Done reading</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Popup>
 
       <Popup closeOn={sending ? 'none' : 'back'} visible={reporting} transparent animationType="fade" onClose={() => setReporting(false)}>
         <KeyboardAvoidingView behavior="padding" style={s.overlay}>
@@ -208,6 +245,15 @@ const s = StyleSheet.create({
   secondary: { marginTop: 8, paddingVertical: 11, borderRadius: 12, alignItems: 'center', backgroundColor: '#F3F4F6' },
   secondaryText: { fontSize: 13.5, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#374151' },
   reportLink: { marginTop: 10, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#B91C1C', textAlign: 'center' },
+  readerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  reader: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 24, paddingTop: 12, maxHeight: '90%' },
+  readerHandle: { width: 40, height: 4, backgroundColor: '#E5E7EB', borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
+  readerHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  readerTitle: { flex: 1, fontSize: 18, lineHeight: 24, fontFamily: Fonts.poppinsBold, color: '#111827' },
+  // Shrinks inside the 90% cap, so a long report scrolls and the button stays.
+  readerScroll: { flexShrink: 1 },
+  readerText: { fontSize: 14, lineHeight: 21, fontFamily: Fonts.poppins, color: '#111827' },
+  readerPhoto: { width: 140, height: 140, borderRadius: 12, marginRight: 10, backgroundColor: '#F3F4F6' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
   sheet: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 10 },
   sheetTitle: { fontSize: 17, lineHeight: 22, fontFamily: Fonts.poppinsBold, color: '#111827' },
