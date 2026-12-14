@@ -83,11 +83,8 @@ export function AgentRecommended({ settings, autonomy, disabled, onSaved, onAuto
     if (!rec || !autonomy && rec.mode === 'HIRE') return;
     setSaving(true);
     try {
-      const kept = await SkoFyApi.agent.updateSettings({
-        ...settings, enabled: true, default_mode: rec.mode, patience: rec.patience, min_rating: rec.minRating,
-      });
-      const q = QUIET[rec.quiet];
-      await SkoFyApi.agent.setQuietHours({ quiet_from: q.from, quiet_to: q.to, timezone: zone() });
+      // Limits first, Book for me last: if a step fails, it never books
+      // without the limits they reviewed.
       if (rec.mode === 'HIRE' && autonomy) {
         await SkoFyApi.agent.updateAutonomy({
           per_job_limit: rec.perJob, monthly_limit: rec.monthly, undo_minutes: rec.undo,
@@ -98,6 +95,11 @@ export function AgentRecommended({ settings, autonomy, disabled, onSaved, onAuto
         });
         onAutonomySaved();
       }
+      const q = QUIET[rec.quiet];
+      await SkoFyApi.agent.setQuietHours({ quiet_from: q.from, quiet_to: q.to, timezone: zone() });
+      const kept = await SkoFyApi.agent.updateSettings({
+        ...settings, enabled: true, default_mode: rec.mode, patience: rec.patience, min_rating: rec.minRating,
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onSaved(kept);
       setRec(null);
