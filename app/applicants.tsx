@@ -11,20 +11,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { kmToMiles } from '@/services/units';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import {
-  BadgeCheck,
-  AlertTriangle,
-  Award,
-  ChevronLeft,
-  MapPin,
-  Pencil,
-  Sparkles,
-  CheckCircle2,
-  XCircle,
-  Star,
-  Briefcase,
-  ShieldCheck,
-} from 'lucide-react-native';
+import { AlertTriangle, Award, BadgeCheck, Briefcase, CheckCircle2, ChevronLeft, MapPin, MessageSquareQuote, Pencil, ShieldCheck, Sparkles, Star, XCircle } from 'lucide-react-native';
 import { VehicleIcon } from '@/components/vehicle-icon';
 import { PriceTag } from '@/components/price-tag';
 import React, { useState } from 'react';
@@ -190,6 +177,14 @@ function ApplicantCard({
         </View>
       </TouchableOpacity>
 
+      {/* Their note to you when they applied. */}
+      {!!(item as any).note && (
+        <View style={styles.noteBox}>
+          <MessageSquareQuote size={14} color="#6B7280" />
+          <ThemedText style={styles.noteText} numberOfLines={4}>{(item as any).note}</ThemedText>
+        </View>
+      )}
+
       <View style={styles.statsContainer}>
         {/* "Match Score" — a compatibility/HCI score, distinct from the
             review-based Skill-O-Meter below. Used to share the same
@@ -351,6 +346,8 @@ function mapApiApplicant(a: any): Applicant & { applicationId: string; providerI
     unavailable: !!a.unavailable,
     // "On time 9 of 10 visits", "Photo proof on 6 of 6 jobs": what Dodorez checked.
     checkedRecord: Array.isArray(a.checked_record) ? a.checked_record : [],
+    // What they wrote when applying (contact details hidden by the server).
+    note: typeof a.message === 'string' && a.message.trim() ? a.message.trim() : null,
   } as any;
 }
 
@@ -919,6 +916,11 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
   statsContainer: {
     marginBottom: 20,
   },
+  noteBox: {
+    flexDirection: 'row', gap: 8, marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: '#F9FAFB',
+    borderWidth: 1, borderColor: '#F3F4F6',
+  },
+  noteText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: Fonts.poppins, color: '#374151' },
   skillMeterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
