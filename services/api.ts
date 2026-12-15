@@ -769,7 +769,10 @@ export interface CheckoutBreakdown {
 }
 
 /** The middle half of accepted quotes for a kind of job nearby (§11). */
-export interface PriceRange { low: number; typical: number; high: number; samples: number }
+export interface PriceRange { low: number; typical: number | null; high: number; samples: number; source?: 'LOCAL' | 'US' }
+/** One way a job is paid and what it usually comes to — nearby, or typical in the US. */
+export interface PricePart { pricing: 'QUOTE' | 'HOUR' | 'VISIT' | 'NIGHT' | 'DAY'; low: number; high: number; source: 'LOCAL' | 'US'; samples: number; typical: number | null }
+export interface HowYoullPay { parts: PricePart[]; fee: Omit<PricePart, 'pricing'> | null }
 
 /** How long the agent waits for better applicants. */
 export type AgentPatience = 'FAST' | 'BALANCED' | 'BEST';
@@ -2142,6 +2145,9 @@ export const SkoFyApi = {
   priceGuide: {
     forRequest: async (skillIds: string[], lat: number, lng: number): Promise<PriceRange | null> =>
       request(`/price-guide?${skillIds.map((id) => `skill_id=${id}`).join('&')}&lat=${lat}&lng=${lng}`) as any,
+    /** Before posting: how it's paid, what it usually comes to, and the fee to come and look. */
+    howYoullPay: async (skillIds: string[], where: 'MY_PLACE' | 'THEIR_PLACE' | 'ONLINE', lat: number | null, lng: number | null): Promise<HowYoullPay | null> =>
+      request(`/price-guide/how-youll-pay?${skillIds.map((id) => `skill_id=${id}`).join('&')}&where=${where}${lat != null && lng != null ? `&lat=${lat}&lng=${lng}` : ''}`) as any,
     forJob: async (jobId: string): Promise<{ range: PriceRange | null; quote_level: 'BELOW' | 'TYPICAL' | 'ABOVE' | null }> =>
       request(`/price-guide/jobs/${jobId}`) as any,
     /** Several skills charged by time: what providers nearby who do all of

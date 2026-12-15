@@ -11,7 +11,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { kmToMiles } from '@/services/units';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { AlertTriangle, Award, BadgeCheck, Briefcase, CheckCircle2, ChevronLeft, MapPin, MessageSquareQuote, Pencil, ShieldCheck, Sparkles, Star, XCircle } from 'lucide-react-native';
+import { AlertTriangle, BadgeCheck, Briefcase, CheckCircle2, ChevronLeft, MapPin, MessageSquareQuote, Pencil, ShieldCheck, Sparkles, Star, XCircle } from 'lucide-react-native';
 import { VehicleIcon } from '@/components/vehicle-icon';
 import { PriceTag } from '@/components/price-tag';
 import React, { useState } from 'react';
@@ -71,10 +71,10 @@ function ApplicantCard({
   const styles = React.useMemo(() => makeStyles(themeColors), [colorScheme]);
 
   return (
-    <Animated.View
-      entering={FadeInDown.delay(index * 100)}
-      style={[styles.card, agentPick && styles.agentPickCard]}
-    >
+    // The fade-in sits on a wrapper with no shadow: Android drew the card's
+    // elevation as grey square corners while the card itself was fading in.
+    <Animated.View entering={FadeInDown.delay(index * 100)} style={styles.cardWrap}>
+    <View style={[styles.card, agentPick && styles.agentPickCard]}>
       {agentPick && (
         <View style={styles.agentPickTag} accessibilityLabel={speak("Your agent's pick")}>
           <Sparkles size={12} color="#111827" />
@@ -207,7 +207,7 @@ function ApplicantCard({
             {item.avgSkillRating != null && (
               <View style={[styles.meterTag, { backgroundColor: item.avgSkillRating >= 4.0 ? '#FFFBEB' : '#F9FAFB' }]}>
                 <CheckCircle2 size={12} color={item.avgSkillRating >= 4.0 ? '#D97706' : '#9CA3AF'} />
-                <ThemedText style={[styles.meterTagText, { color: item.avgSkillRating >= 4.0 ? '#D97706' : '#9CA3AF' }]}>
+                <ThemedText numberOfLines={1} style={[styles.meterTagText, { color: item.avgSkillRating >= 4.0 ? '#D97706' : '#9CA3AF' }]}>
                   Skill Quality {item.avgSkillRating.toFixed(1)}★
                 </ThemedText>
               </View>
@@ -215,7 +215,7 @@ function ApplicantCard({
             {item.avgPunctualityRating != null && (
               <View style={[styles.meterTag, { backgroundColor: item.avgPunctualityRating >= 4.0 ? '#F0FDF4' : '#F9FAFB' }]}>
                 <CheckCircle2 size={12} color={item.avgPunctualityRating >= 4.0 ? '#16A34A' : '#9CA3AF'} />
-                <ThemedText style={[styles.meterTagText, { color: item.avgPunctualityRating >= 4.0 ? '#16A34A' : '#9CA3AF' }]}>
+                <ThemedText numberOfLines={1} style={[styles.meterTagText, { color: item.avgPunctualityRating >= 4.0 ? '#16A34A' : '#9CA3AF' }]}>
                   Timeliness {item.avgPunctualityRating.toFixed(1)}★
                 </ThemedText>
               </View>
@@ -223,7 +223,7 @@ function ApplicantCard({
             {item.avgBehaviourRating != null && (
               <View style={[styles.meterTag, { backgroundColor: item.avgBehaviourRating >= 4.0 ? '#EFF6FF' : '#F9FAFB' }]}>
                 <CheckCircle2 size={12} color={item.avgBehaviourRating >= 4.0 ? '#3B82F6' : '#9CA3AF'} />
-                <ThemedText style={[styles.meterTagText, { color: item.avgBehaviourRating >= 4.0 ? '#3B82F6' : '#9CA3AF' }]}>
+                <ThemedText numberOfLines={1} style={[styles.meterTagText, { color: item.avgBehaviourRating >= 4.0 ? '#3B82F6' : '#9CA3AF' }]}>
                   Behaviour {item.avgBehaviourRating.toFixed(1)}★
                 </ThemedText>
               </View>
@@ -231,7 +231,7 @@ function ApplicantCard({
             {item.avgCommunicationRating != null && (
               <View style={[styles.meterTag, { backgroundColor: item.avgCommunicationRating >= 4.0 ? '#FDF4FF' : '#F9FAFB' }]}>
                 <CheckCircle2 size={12} color={item.avgCommunicationRating >= 4.0 ? '#A855F7' : '#9CA3AF'} />
-                <ThemedText style={[styles.meterTagText, { color: item.avgCommunicationRating >= 4.0 ? '#A855F7' : '#9CA3AF' }]}>
+                <ThemedText numberOfLines={1} style={[styles.meterTagText, { color: item.avgCommunicationRating >= 4.0 ? '#A855F7' : '#9CA3AF' }]}>
                   Communication {item.avgCommunicationRating.toFixed(1)}★
                 </ThemedText>
               </View>
@@ -245,7 +245,7 @@ function ApplicantCard({
           <View style={styles.checkedBox}>
             <View style={styles.checkedHead}>
               <ShieldCheck size={13} color="#047857" />
-              <ThemedText style={styles.checkedTitle}>Checked by Dodorez</ThemedText>
+              <ThemedText style={styles.checkedTitle}>Checked by Dodorez · their latest jobs</ThemedText>
             </View>
             {(item as any).checkedRecord.map((line: string) => (
               <ThemedText key={line} style={styles.checkedLine}>{line}</ThemedText>
@@ -258,10 +258,6 @@ function ApplicantCard({
             <View style={styles.iconTextRow}>
               <MapPin size={14} color="#6B7280" />
               <ThemedText style={styles.detailText}>{item.distance}</ThemedText>
-            </View>
-            <View style={[styles.iconTextRow, styles.highlightedScore]}>
-              <Award size={14} color="#F59E0B" />
-              <ThemedText style={styles.highlightedScoreText}>Match Score: {item.skillMatch}%</ThemedText>
             </View>
           </View>
         </View>
@@ -293,6 +289,7 @@ function ApplicantCard({
           </>
         )}
       </View>
+    </View>
     </Animated.View>
   );
 }
@@ -813,11 +810,11 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     padding: 16,
     paddingBottom: 100,
   },
+  cardWrap: { marginBottom: 16 },
   card: {
     backgroundColor: t.card,
     borderRadius: 24,
     padding: 20,
-    marginBottom: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
@@ -970,6 +967,9 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
     fontFamily: Fonts.poppinsSemiBold,
+    // Android measured "Timeliness 4.2★" short and dropped the number.
+    includeFontPadding: false,
+    flexShrink: 0,
   },
   detailsGrid: {
     flexDirection: 'row',
@@ -989,20 +989,6 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     lineHeight: 19,
     fontFamily: Fonts.poppinsSemiBold,
     color: t.textSecondary,
-  },
-  highlightedScore: {
-    backgroundColor: '#FFF9E6',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FEF3C7',
-  },
-  highlightedScoreText: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontFamily: Fonts.poppinsBold,
-    color: '#D97706',
   },
   priceItem: {
     alignItems: 'flex-end',

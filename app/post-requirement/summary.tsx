@@ -1,5 +1,5 @@
 import { ThemedText } from '@/components/themed-text';
-import { PriceGuideNote, SeveralSkillsPriceNote } from '@/components/price-guide-note';
+import { HowYoullPay } from '@/components/how-youll-pay';
 import { useAppConfig } from '@/services/queries/app-config';
 import { JobShapePicker } from '@/components/job-shape-picker';
 import { CareSheetForm } from '@/components/care-sheet-form';
@@ -494,15 +494,11 @@ export default function JobSummaryScreen() {
                 ) : sent ? null : (
                   <>
                     {!!note && <ThemedText style={styles.severalHint}>{note}</ThemedText>}
-                    {/* Charged at the highest of its skills' prices: what that comes to near here
-                        (not for online work, done from anywhere). */}
-                    {/* Not with per-visit skills on top: the guide counts only the hourly rates. */}
-                    {choice.where !== 'ONLINE' && !(g.pricing === 'HOUR' && g.skills.some((sk) => sk.pricing === 'VISIT')) && (
-                      <SeveralSkillsPriceNote skillIds={g.skills.map((sk) => sk.id)} unit={g.pricing}
-                        lat={data.lat ?? null} lng={data.lng ?? null} />
-                    )}
                     <JobShapePicker value={choice} onChange={(next) => changeChoice(g, next)} pricing={groupPricing(g)} venues={groupVenues(g)} hosting={hosting} cares={groupCares(g)} />
                     <CareSheetForm custody={choice.inCare} value={careOf(g)} onChange={(next) => changeCare(g, next)} />
+                    {/* How it's paid and what it usually comes to, so the price is never a surprise. */}
+                    <HowYoullPay skillIds={g.skills.map((sk) => sk.id)} where={choice.where}
+                      lat={data.lat ?? null} lng={data.lng ?? null} startISO={choice.startISO} endISO={choice.endISO} />
                   </>
                 )}
               </View>
@@ -523,9 +519,6 @@ export default function JobSummaryScreen() {
               </ThemedText>
             </View>
           ) : null}
-          {!remote && (
-            <PriceGuideNote skillIds={data.skill_ids} lat={data.lat ?? null} lng={data.lng ?? null} />
-          )}
         </Animated.View>
       </KeyboardAwareScrollView>
 
