@@ -3,7 +3,7 @@ import { Fonts } from '@/constants/theme';
 import { PhotoFile, SkoFyApi } from '@/services/api';
 import { Image } from 'expo-image';
 import { usePhotoPicker } from '@/components/photo-picker';
-import { Camera, CheckCircle2, ClipboardCheck, ShieldAlert, X } from 'lucide-react-native';
+import { Camera, Check, CheckCircle2, ChevronRight, ClipboardCheck, Hourglass, ShieldAlert, X } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -31,8 +31,9 @@ interface Props {
 // The provider's inspection report, for the customer to confirm — the one
 // person who was there (docs/MONEY_RULES_DESIGN.md §4). "Yes, it's done" pays
 // the visiting fee — the one way to confirm (an end code to read out added
-// nothing: it was in this same app); "Not done yet" sends the provider back
-// to it; "It wasn't done" holds the fee for support.
+// nothing: it was in this same app). "No" asks what happened, so there's one
+// way to say no: still at it sends the provider back to it (only while
+// they're inspecting); didn't inspect holds the fee for support.
 export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disputed, onChanged, onError }: Props) {
   // A long report stays folded in the card, so "Is the inspection done?"
   // sits right under it; the whole report opens in its own reader. Opening
@@ -42,8 +43,10 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
   const insets = useSafeAreaInsets();
   const long = isLong(report?.findings);
   const fit = useButtonRowFit();
+  const answerFit = useButtonRowFit();
   const [busy, setBusy] = useState<'yes' | 'no' | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [askingWhy, setAskingWhy] = useState(false);
   const [reason, setReason] = useState('');
   const [photos, setPhotos] = useState<PhotoFile[]>([]);
   const [sending, setSending] = useState(false);
@@ -68,6 +71,8 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
     const picked = await photoPicker.pickPhotos({ title: 'Add a Photo', multiple: 3 - photos.length });
     if (picked.length) setPhotos((prev) => [...prev, ...picked].slice(0, 3));
   };
+
+  const openReport = () => { setReason(''); setPhotos([]); setReporting(true); };
 
   const sendReport = async () => {
     setSending(true);
@@ -121,20 +126,60 @@ export function InspectionReportCard({ jobId, jobStatus, report, confirmed, disp
         </View>
       ) : (
         <>
-          <Text style={s.ask}>Is the inspection done?</Text>
-          <TouchableOpacity style={s.primary} onPress={() => respond(true)} disabled={!!busy}>
-            {busy === 'yes' ? <ActivityIndicator color="#111827" /> : <Text style={s.primaryText}>Yes, it&apos;s done</Text>}
-          </TouchableOpacity>
-          {jobStatus === 'INSPECTING' && (
-            <TouchableOpacity style={s.secondary} onPress={() => respond(false)} disabled={!!busy}>
-              {busy === 'no' ? <ActivityIndicator color="#374151" /> : <Text style={s.secondaryText}>Not done yet</Text>}
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity onPress={() => { setReason(''); setPhotos([]); setReporting(true); }}>
-            <Text style={s.reportLink}>It wasn&apos;t done — report it</Text>
-          </TouchableOpacity>
+          <View style={s.askBox}>
+            <Text style={s.ask}>Is the inspection done?</Text>
+            <Text style={s.askSub}>Saying yes pays the visiting fee.</Text>
+            <View style={[s.answerRow, answerFit.row]}>
+              <TouchableOpacity
+                style={[s.no, answerFit.button]}
+                onPress={() => (jobStatus === 'INSPECTING' ? setAskingWhy(true) : openReport())}
+                disabled={!!busy}
+                accessibilityRole="button"
+              >
+                {busy === 'no' ? <ActivityIndicator color="#374151" /> : <Text onTextLayout={answerFit.onLabelLayout} style={s.noText}>No</Text>}
+              </TouchableOpacity>
+              <TouchableOpacity style={[s.yes, answerFit.button]} onPress={() => respond(true)} disabled={!!busy} accessibilityRole="button">
+                {busy === 'yes' ? <ActivityIndicator color="#111827" /> : (
+                  <>
+                    <Check size={17} color="#111827" strokeWidth={2.6} />
+                    <Text onTextLayout={answerFit.onLabelLayout} style={s.yesText}>Yes, it&apos;s done</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
         </>
       )}
+
+      {/* "No": still at it, or not done at all — one question, two answers. */}
+      <Popup closeOn="back" visible={askingWhy} transparent animationType="fade" onClose={() => setAskingWhy(false)}>
+        <View style={s.overlay}>
+          <View style={s.sheet}>
+            <Text style={s.sheetTitle}>What&apos;s happening?</Text>
+            <TouchableOpacity style={s.option} accessibilityRole="button"
+              onPress={() => { setAskingWhy(false); respond(false); }}>
+              <View style={[s.optionIcon, { backgroundColor: '#FEF3C7' }]}><Hourglass size={18} color="#B45309" /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.optionTitle}>They&apos;re still working on it</Text>
+                <Text style={s.optionSub}>We&apos;ll ask them to finish the inspection first.</Text>
+              </View>
+              <ChevronRight size={18} color="#9CA3AF" />
+            </TouchableOpacity>
+            <TouchableOpacity style={s.option} accessibilityRole="button"
+              onPress={() => { setAskingWhy(false); openReport(); }}>
+              <View style={[s.optionIcon, { backgroundColor: '#FEE2E2' }]}><ShieldAlert size={18} color="#B91C1C" /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.optionTitle}>They didn&apos;t inspect</Text>
+                <Text style={s.optionSub}>Report it. The visiting fee is held while our team looks.</Text>
+              </View>
+              <ChevronRight size={18} color="#9CA3AF" />
+            </TouchableOpacity>
+            <TouchableOpacity style={s.backBtn} onPress={() => setAskingWhy(false)} accessibilityRole="button">
+              <Text style={s.secondaryText}>Go back</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Popup>
 
       {/* The whole report: a sheet of its own that scrolls by itself. */}
       <Popup closeOn="back" visible={reading} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent
@@ -239,12 +284,30 @@ const s = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
   statusOk: { flex: 1, fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#059669' },
   statusWarn: { flex: 1, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppins, color: '#92400E' },
-  ask: { marginTop: 12, fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#374151' },
+  askBox: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#F3F4F6' },
+  ask: { fontSize: 14.5, lineHeight: 20, fontFamily: Fonts.poppinsBold, color: '#111827' },
+  askSub: { marginTop: 2, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppins, color: '#6B7280' },
+  answerRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  no: {
+    flex: 1, minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#E5E7EB',
+  },
+  noText: { fontSize: 14.5, lineHeight: 20, fontFamily: Fonts.poppinsSemiBold, color: '#374151' },
+  yes: {
+    flex: 2, minHeight: 50, borderRadius: 14, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#FFCE48',
+  },
+  yesText: { fontSize: 14.5, lineHeight: 20, fontFamily: Fonts.poppinsBold, color: '#111827' },
+  option: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14,
+    borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: '#FFFFFF',
+  },
+  optionIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  optionTitle: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsSemiBold, color: '#111827' },
+  optionSub: { marginTop: 1, fontSize: 12, lineHeight: 16, fontFamily: Fonts.poppins, color: '#6B7280' },
   primary: { marginTop: 8, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: '#FFCE48' },
   primaryText: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsBold, color: '#111827' },
-  secondary: { marginTop: 8, paddingVertical: 11, borderRadius: 12, alignItems: 'center', backgroundColor: '#F3F4F6' },
   secondaryText: { fontSize: 13.5, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: '#374151' },
-  reportLink: { marginTop: 10, fontSize: 12.5, lineHeight: 17, fontFamily: Fonts.poppinsSemiBold, color: '#B91C1C', textAlign: 'center' },
   readerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   reader: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 24, paddingTop: 12, maxHeight: '90%' },
   readerHandle: { width: 40, height: 4, backgroundColor: '#E5E7EB', borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
@@ -266,6 +329,7 @@ const s = StyleSheet.create({
   thumb: { width: 56, height: 56, borderRadius: 8 },
   remove: { position: 'absolute', top: -6, right: -6, width: 18, height: 18, borderRadius: 9, backgroundColor: '#111827', alignItems: 'center', justifyContent: 'center' },
   addPhoto: { width: 56, height: 56, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: '#9CA3AF', alignItems: 'center', justifyContent: 'center' },
+  backBtn: { paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: '#F3F4F6' },
   sheetButtons: { flexDirection: 'row', gap: 10, marginTop: 4 },
   cancelBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, alignItems: 'center', backgroundColor: '#F3F4F6' },
   reportBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, alignItems: 'center', backgroundColor: '#B91C1C' },
