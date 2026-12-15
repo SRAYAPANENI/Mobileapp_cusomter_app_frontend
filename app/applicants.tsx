@@ -131,6 +131,13 @@ function ApplicantCard({
             <PriceTag amount={`$${(item as any).price.toFixed(2)}`} unit={(item as any).waitText ? 'fare' : 'total'}
               style={{ marginTop: 4, marginBottom: 2 }} />
           )}
+          {/* A quoted job: what hiring them charges now — the work is quoted after they look. */}
+          {(item as any).visitingFee != null && (item as any).price == null && (
+            <View style={styles.visitFeeRow}>
+              <PriceTag amount={`$${(item as any).visitingFee.toFixed(2)}`} unit="visit fee" style={{ marginTop: 4 }} />
+              <ThemedText style={styles.priceBreakdown}>Paid when you hire · counts toward the job</ThemedText>
+            </View>
+          )}
           {/* How it's made up: "1 week × $250.00 + 3 nights × $40.00". */}
           {!!(item as any).priceText && (
             <ThemedText style={styles.priceBreakdown}>{String((item as any).priceText).split(' = ')[0]}</ThemedText>
@@ -333,6 +340,8 @@ function mapApiApplicant(a: any): Applicant & { applicationId: string; providerI
     // A job priced up front (per night, per hour…): this applicant's total.
     price: a.proposed_fee != null ? Number(a.proposed_fee) : null,
     priceText: a.price_text ?? null,
+    // A quoted job: the visit fee hiring them charges (it counts toward the job).
+    visitingFee: a.proposed_fee == null && a.visiting_fee != null ? Number(a.visiting_fee) : null,
     // A trip: their waiting terms at the pickup, held with the fare.
     waitText: a.wait_text ?? null,
     // A car-trunk or van load: "White Ford Transit · cargo van" (its plate once hired).
@@ -811,6 +820,7 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     paddingBottom: 100,
   },
   cardWrap: { marginBottom: 16 },
+  visitFeeRow: { marginBottom: 2 },
   card: {
     backgroundColor: t.card,
     borderRadius: 24,

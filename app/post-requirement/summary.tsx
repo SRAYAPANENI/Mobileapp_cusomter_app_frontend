@@ -497,7 +497,7 @@ export default function JobSummaryScreen() {
                     <JobShapePicker value={choice} onChange={(next) => changeChoice(g, next)} pricing={groupPricing(g)} venues={groupVenues(g)} hosting={hosting} cares={groupCares(g)} />
                     <CareSheetForm custody={choice.inCare} value={careOf(g)} onChange={(next) => changeCare(g, next)} />
                     {/* How it's paid and what it usually comes to, so the price is never a surprise. */}
-                    <HowYoullPay skillIds={g.skills.map((sk) => sk.id)} where={choice.where}
+                    <HowYoullPay skillIds={g.skills.map((sk) => sk.id)} pricing={g.pricing} where={choice.where}
                       lat={data.lat ?? null} lng={data.lng ?? null} startISO={choice.startISO} endISO={choice.endISO} />
                   </>
                 )}

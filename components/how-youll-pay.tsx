@@ -28,8 +28,11 @@ const WAY: Record<PricePart['pricing'], { title: string; per: string; how: strin
  * when enough jobs or providers say, else typical in the US — and, for quoted
  * work at home, the fee to come and look. So the price is never a surprise
  * (docs/MONEY_RULES_DESIGN.md §11). Nothing when there's nothing to say. */
-export function HowYoullPay({ skillIds, where, lat, lng, startISO, endISO }: {
-  skillIds: string[]; where: Where; lat: number | null; lng: number | null;
+export function HowYoullPay({ skillIds, pricing, where, lat, lng, startISO, endISO }: {
+  skillIds: string[];
+  /** How the job as a whole is priced: a quoted job is one quote for all its skills. */
+  pricing?: string | null;
+  where: Where; lat: number | null; lng: number | null;
   startISO?: string | null; endISO?: string | null;
 }) {
   const t = Colors[useColorScheme() ?? 'light'];
@@ -39,11 +42,11 @@ export function HowYoullPay({ skillIds, where, lat, lng, startISO, endISO }: {
   useEffect(() => {
     if (!key) { setGuide(null); return; }
     let live = true;
-    SkoFyApi.priceGuide.howYoullPay(key.split(','), where, lat, lng)
+    SkoFyApi.priceGuide.howYoullPay(key.split(','), where, lat, lng, pricing)
       .then((g) => { if (live) setGuide(g); })
       .catch(() => { if (live) setGuide(null); });
     return () => { live = false; };
-  }, [key, where, lat, lng]);
+  }, [key, where, lat, lng, pricing]);
 
   if (!guide || (!guide.parts.length && !guide.fee)) return null;
   const hours = startISO && endISO ? (new Date(endISO).getTime() - new Date(startISO).getTime()) / 36e5 : 0;

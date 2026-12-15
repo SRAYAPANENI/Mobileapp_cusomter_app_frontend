@@ -2146,8 +2146,8 @@ export const SkoFyApi = {
     forRequest: async (skillIds: string[], lat: number, lng: number): Promise<PriceRange | null> =>
       request(`/price-guide?${skillIds.map((id) => `skill_id=${id}`).join('&')}&lat=${lat}&lng=${lng}`) as any,
     /** Before posting: how it's paid, what it usually comes to, and the fee to come and look. */
-    howYoullPay: async (skillIds: string[], where: 'MY_PLACE' | 'THEIR_PLACE' | 'ONLINE', lat: number | null, lng: number | null): Promise<HowYoullPay | null> =>
-      request(`/price-guide/how-youll-pay?${skillIds.map((id) => `skill_id=${id}`).join('&')}&where=${where}${lat != null && lng != null ? `&lat=${lat}&lng=${lng}` : ''}`) as any,
+    howYoullPay: async (skillIds: string[], where: 'MY_PLACE' | 'THEIR_PLACE' | 'ONLINE', lat: number | null, lng: number | null, pricing?: string | null): Promise<HowYoullPay | null> =>
+      request(`/price-guide/how-youll-pay?${skillIds.map((id) => `skill_id=${id}`).join('&')}&where=${where}${lat != null && lng != null ? `&lat=${lat}&lng=${lng}` : ''}${pricing ? `&pricing=${pricing}` : ''}`) as any,
     forJob: async (jobId: string): Promise<{ range: PriceRange | null; quote_level: 'BELOW' | 'TYPICAL' | 'ABOVE' | null }> =>
       request(`/price-guide/jobs/${jobId}`) as any,
     /** Several skills charged by time: what providers nearby who do all of
