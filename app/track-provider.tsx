@@ -1400,7 +1400,7 @@ export default function TrackProviderScreen() {
           </TouchableOpacity>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity
-              style={styles.invoiceSecondaryBtn}
+              style={[styles.invoiceSecondaryBtn, { flex: 1 }]}
               onPress={() => setShowCounterInput(true)}
               disabled={respondingToInvoice}
             >
@@ -1409,7 +1409,7 @@ export default function TrackProviderScreen() {
             {/* Rejecting cancels the job — not once the provider has the order. */}
             {!orderCollected && (
               <TouchableOpacity
-                style={[styles.invoiceSecondaryBtn, { backgroundColor: '#FEF2F2', borderColor: '#FEE2E2' }]}
+                style={[styles.invoiceSecondaryBtn, { flex: 1, backgroundColor: '#FEF2F2', borderColor: '#FEE2E2' }]}
                 onPress={() => handleRespondToInvoice('REJECT')}
                 disabled={respondingToInvoice}
               >
@@ -2086,8 +2086,10 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  // Its own height, never flex: in a column flex: 1 sizes it from zero and
+  // it collapses to its border (the hidden "Reject & Cancel Job"). The
+  // row of Counter / Reject shares the width with flex: 1 there instead.
   invoiceSecondaryBtn: {
-    flex: 1,
     height: 44,
     borderRadius: 22,
     justifyContent: 'center',
