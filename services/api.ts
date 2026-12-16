@@ -1773,6 +1773,15 @@ export const SkoFyApi = {
     cancelPreview: async (jobId: string): Promise<CancelPreview> =>
       request(`/jobs/${jobId}/cancel-preview`),
 
+    // Coming earlier than a booked visit's time — asked by one of you, agreed
+    // by the other (skofy-backend app/services/early_start_service.py).
+    askEarlyStart: async (jobId: string, startAt: Date) =>
+      request(`/jobs/${jobId}/early-start`, { method: 'POST', body: JSON.stringify({ start_at: startAt.toISOString() }) }),
+    answerEarlyStart: async (jobId: string, accept: boolean) =>
+      request(`/jobs/${jobId}/early-start/answer`, { method: 'POST', body: JSON.stringify({ accept }) }),
+    cancelEarlyStart: async (jobId: string) =>
+      request(`/jobs/${jobId}/early-start/cancel`, { method: 'POST' }),
+
     /** Nobody will be home (docs/AI_CUSTOMER_AGENT_DESIGN.md §15): can this job be done that way. */
     nobodyHome: async (jobId: string): Promise<NobodyHomeStatus> => request(`/jobs/${jobId}/nobody-home`),
 

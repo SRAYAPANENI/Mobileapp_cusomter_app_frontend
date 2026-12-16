@@ -11,6 +11,7 @@ import { RouteFollower, estimate, fromEncoded, haversineKm, progress, type LatLn
 import { CancelJobModal } from '@/components/cancel-job-modal';
 import { DisputeModal } from '@/components/dispute-modal';
 import { NobodyHomeCard } from '@/components/nobody-home-card';
+import { EarlyStartCard } from '@/components/early-start-card';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -1800,6 +1801,16 @@ export default function TrackProviderScreen() {
                   ], pickupPhotoUrl ? 1 : 0)}>
                   <Image source={{ uri: dropoffPhotoUrl }} style={styles.pickupPhoto} contentFit="cover" />
                 </TouchableOpacity>
+              )}
+
+              {/* A booked visit: have them come earlier — asked and agreed, never one-sided. */}
+              {jobId && jobStatus === 'ACCEPTED' && !online && jobKind !== 'PICKUP_DROPOFF' && (
+                <EarlyStartCard
+                  jobId={jobId}
+                  jobStatus={jobStatus}
+                  providerName={provider?.name?.split(' ')[0] || 'Your provider'}
+                  onError={(title, message) => appAlert.show('error', title, message)}
+                />
               )}
 
               {/* Nobody will be home: offered before the provider arrives, then

@@ -634,6 +634,10 @@ const JOB_UPDATE_ROUTES: Record<string, JobUpdateRoute> = {
   visit_fee_due: '/track-provider',
   // An online job's meeting link added or changed, or its session about to start.
   meeting_link: '/track-provider',
+  // The provider asks to come earlier than booked, answered yours, or called it off.
+  early_start_asked: '/track-provider',
+  early_start_answered: '/track-provider',
+  early_start_cancelled: '/track-provider',
   // Going to the provider's place soon: the map and directions.
   host_visit: '/track-provider',
   // Admin published new Terms & Conditions (AppConfigService.admin_update) —
