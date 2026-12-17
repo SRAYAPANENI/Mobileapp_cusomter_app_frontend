@@ -21,6 +21,10 @@ import {
   LifeBuoy,
   Pencil,
   Users,
+  CircleCheckBig,
+  CircleX,
+  WifiOff,
+  Wrench,
   XCircle
 } from 'lucide-react-native';
 import { SkoFyApi, type JobTabCounts } from '@/services/api';
@@ -457,23 +461,26 @@ export default function MyJobsScreen() {
           ListEmptyComponent={
             shown.failed ? (
               <EmptyJobsState
+                icon={WifiOff}
                 title="Couldn't load your jobs"
                 subtitle="Check your connection, then try again."
                 onPress={() => { void loadJobs(); }}
                 buttonLabel="Try Again"
               />
             ) : activeTab === 'Ongoing' ? (
-              <EmptyJobsState title="No ongoing jobs" subtitle="Once you hire a provider, they'll show up here." />
+              <EmptyJobsState icon={Wrench} title="No ongoing jobs" subtitle="Once you hire a provider, they'll show up here." />
+            ) : activeTab === 'Completed' ? (
+              <EmptyJobsState icon={CircleCheckBig} title="No completed jobs yet" subtitle="Finished jobs, with their receipts and ratings, show up here." />
             ) : activeTab === 'Cancelled' ? (
               // This tab also holds jobs whose deadline passed unhired
               // (status 'Expired', see line 255's "Deadline Passed" label) —
               // the empty state used to only mention "cancelled," which
               // undersold what this tab is actually for.
-              <EmptyJobsState title="No cancelled jobs" subtitle="Cancelled and expired jobs will show up here." />
+              <EmptyJobsState icon={CircleX} title="No cancelled jobs" subtitle="Cancelled and expired jobs will show up here." />
             ) : (
               <EmptyJobsState
-                title="Nothing here yet"
-                subtitle="You haven't posted any jobs yet. Tap below to post your first one!"
+                title="No open jobs"
+                subtitle="Post what you need done — providers nearby can apply within minutes."
                 onPress={() => {
                   // This used to jump straight into step1 with no location at
                   // all — the only place that actually captures lat/lng is the

@@ -16,7 +16,7 @@
 
 import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { reportReachable, setHealthCheck } from '@/services/server-status';
+import { checkNow, reportReachable, setHealthCheck } from '@/services/server-status';
 import { File, Paths } from 'expo-file-system';
 import type { PersonPickupRules, PickupDetails, PickupSource, ShoppingItem } from '@/services/pickupOptions';
 import { deviceTimeZone } from '@/services/job-shape';
@@ -443,7 +443,9 @@ async function timedFetch(url: string, init: RequestInit, ms = REQUEST_TIMEOUT_M
     return result.response;
   }
   // Offline: the phone's fault, not the server's — the banner says offline.
-  if (isOnlineNow()) reportReachable(false);
+  // Online: one request that got no answer (slow, or the signal dropped) isn't
+  // proof the server is down — ask /health before saying "Can't reach Dodorez".
+  if (isOnlineNow()) void checkNow();
   throw result.error;
 }
 

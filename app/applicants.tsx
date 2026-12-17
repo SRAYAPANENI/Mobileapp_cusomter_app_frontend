@@ -11,7 +11,9 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { kmToMiles } from '@/services/units';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { AlertTriangle, BadgeCheck, Briefcase, CheckCircle2, ChevronLeft, MapPin, MessageSquareQuote, Pencil, ShieldCheck, Sparkles, Star, XCircle } from 'lucide-react-native';
+import { AlertTriangle, BadgeCheck, Briefcase, CheckCircle2, ChevronLeft, MapPin, MessageSquareQuote, Pencil, ShieldCheck, Sparkles, Star, Users, WifiOff, XCircle } from 'lucide-react-native';
+import { ApplicantsWaiting } from '@/components/applicants-waiting';
+import { EmptyJobsState } from '@/components/empty-jobs-state';
 import { VehicleIcon } from '@/components/vehicle-icon';
 import { PriceTag } from '@/components/price-tag';
 import React, { useState } from 'react';
@@ -391,6 +393,8 @@ export default function ApplicantsScreen() {
   const [paysUpfront, setPaysUpfront] = useState(false);
   // Online work: no visit, so no visiting fee after hiring.
   const [jobOnline, setJobOnline] = useState(false);
+  // How far the job went, for the wait before anyone applies.
+  const [reach, setReach] = useState<{ notified: number; postedAt: string | null }>({ notified: 0, postedAt: null });
   // Hire, then the checkout (priced up front) or the visiting fee — shared
   // with an applicant's profile (hooks/use-hire-flow.ts).
   const hireFlow = useHireFlow(jobId, paysUpfront, jobOnline);
@@ -433,6 +437,7 @@ export default function ApplicantsScreen() {
         setJobStatus(job?.status ?? null);
         setPaysUpfront((job?.steps ?? []).includes('PAY_UPFRONT'));
         setJobOnline((job?.shape?.venue ?? (job?.service_mode === 'REMOTE' ? 'ONLINE' : null)) === 'ONLINE');
+        setReach({ notified: Number(job?.providers_notified ?? 0), postedAt: job?.created_at ?? null });
         const data = job?.applicants;
         // A real empty array (genuinely zero applicants yet) or a fetch
         // failure both used to fall back to DUMMY_APPLICANTS — fake, named
@@ -727,11 +732,16 @@ export default function ApplicantsScreen() {
           </View>
         ) : null}
         ListEmptyComponent={
-          <View style={{ padding: 40, alignItems: 'center' }}>
-            <ThemedText style={{ color: loadError ? '#EF4444' : '#9CA3AF', fontSize: 16 }}>
-              {loadError ? "Couldn't load applicants — pull down to retry." : 'No applicants yet.'}
-            </ThemedText>
-          </View>
+          loadError ? (
+            <EmptyJobsState icon={WifiOff} title="Couldn't load applicants"
+              subtitle="Check your connection, then try again." buttonLabel="Try Again"
+              onPress={() => loadApplicants(true)} />
+          ) : jobOpen ? (
+            <ApplicantsWaiting providersNotified={reach.notified} postedAt={reach.postedAt} online={jobOnline}
+              onEdit={() => router.push({ pathname: '/edit-job', params: { jobId } })} />
+          ) : (
+            <EmptyJobsState icon={Users} title="No applicants" subtitle="Nobody applied to this job." />
+          )
         }
       />
       )}

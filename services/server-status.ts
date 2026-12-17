@@ -6,8 +6,9 @@ import { useSyncExternalStore } from 'react';
 // looked like an empty account: signed in, every screen blank, nothing said.
 //
 // Every request reports here (services/api.ts timedFetch): an answer of any
-// kind means reachable; no answer, a timeout, or a gateway error (502–504)
-// means not. While unreachable it checks the server's /health every few
+// kind means reachable; a gateway error (502–504) means not. A request that
+// got no answer (a timeout, a dropped signal) only asks /health (checkNow) —
+// one slow request isn't proof the server is down. While unreachable it checks the server's /health every few
 // seconds, so the banner (components/network-status-banner.tsx) clears by itself.
 
 type Listener = () => void;
@@ -39,12 +40,25 @@ export function reportReachable(ok: boolean): void {
   notify();
 }
 
-/** Asks the server now — the banner's Retry, and the timer above. */
-export async function checkNow(): Promise<boolean> {
-  if (!healthCheck) return reachable;
-  const ok = await healthCheck().catch(() => false);
-  reportReachable(ok);
-  return ok;
+let checking: Promise<boolean> | null = null;
+
+/** Asks the server now — the banner's Retry, the timer above, and a request
+ * that got no answer (services/api.ts). Several at once share one check. */
+export function checkNow(): Promise<boolean> {
+  if (!healthCheck) return Promise.resolve(reachable);
+  if (!checking) {
+    const check = healthCheck;
+    checking = (async () => {
+      try {
+        const ok = await check().catch(() => false);
+        reportReachable(ok);
+        return ok;
+      } finally {
+        checking = null;
+      }
+    })();
+  }
+  return checking;
 }
 
 export function isServerReachable(): boolean {

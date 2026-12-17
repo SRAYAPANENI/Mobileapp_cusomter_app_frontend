@@ -23,6 +23,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text, TextInput } from '@/components/scaled-text';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { fitBottom, useBottomInset } from '@/hooks/use-bottom-inset';
 import AnimatedLogoMark from '@/components/animated-logo-mark';
@@ -40,6 +41,8 @@ interface AiResult {
 
 export default function DescribeProblemScreen() {
   const bottomInset = useBottomInset();
+  // Content scrolls below the status bar, never under the clock.
+  const topInset = useSafeAreaInsets().top;
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
   const styles = React.useMemo(() => makeStyles(themeColors), [colorScheme]);
@@ -167,7 +170,7 @@ export default function DescribeProblemScreen() {
   );
 
   return (
-    <ThemedView style={styles.container}>
+    <ThemedView style={[styles.container, { paddingTop: topInset }]}>
       <KeyboardAvoidingView
         behavior="padding"
         style={{ flex: 1 }}
@@ -249,24 +252,6 @@ export default function DescribeProblemScreen() {
             </View>
           </Animated.View>
 
-          {/* Analyze Button */}
-          <Animated.View entering={FadeInUp.delay(500)}>
-            <TouchableOpacity
-              style={[styles.analyzeButton, !canAnalyze && styles.analyzeButtonDisabled]}
-              onPress={handleAnalyze}
-              disabled={analyzing}
-            >
-              {analyzing ? (
-                <ActivityIndicator size="small" color="#000" />
-              ) : (
-                <Sparkles size={20} color="#000" />
-              )}
-              <Text style={styles.analyzeButtonText}>
-                {analyzing ? 'Analyzing with AI...' : 'Analyze with AI'}
-              </Text>
-            </TouchableOpacity>
-          </Animated.View>
-
           {/* AI Error */}
           {aiError && (
             <Animated.View entering={FadeIn} style={styles.errorBox}>
@@ -325,16 +310,45 @@ export default function DescribeProblemScreen() {
           )}
         </ScrollView>
 
-        {/* Footer */}
+        {/* Footer — above the keyboard, so the next step is always in reach:
+            analyse first, then continue (or skip the analysis). */}
         <View style={fitBottom(styles.footer, bottomInset)}>
-          <TouchableOpacity
-            style={[styles.continueButton, { backgroundColor: themeColors.brand, opacity: canContinue ? 1 : 0.5 }]}
-            onPress={() => router.replace('/post-requirement/step2')}
-            disabled={!canContinue}
-          >
-            <ThemedText style={styles.continueButtonText}>Continue</ThemedText>
-            <ChevronRight size={20} color="#000" />
-          </TouchableOpacity>
+          {aiResult ? (
+            <TouchableOpacity
+              style={[styles.continueButton, { backgroundColor: themeColors.brand }]}
+              onPress={() => router.replace('/post-requirement/step2')}
+              accessibilityRole="button"
+            >
+              <ThemedText style={styles.continueButtonText}>Continue</ThemedText>
+              <ChevronRight size={20} color="#000" />
+            </TouchableOpacity>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={[styles.continueButton, canAnalyze
+                  ? { backgroundColor: themeColors.brand }
+                  : styles.continueButtonOff]}
+                onPress={handleAnalyze}
+                disabled={!canAnalyze || analyzing}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !canAnalyze || analyzing, busy: analyzing }}
+              >
+                {analyzing ? <ActivityIndicator size="small" color="#000" />
+                  : <Sparkles size={20} color={canAnalyze ? '#000' : themeColors.textMuted} />}
+                <ThemedText style={[styles.continueButtonText, !canAnalyze && { color: themeColors.textMuted }]}>
+                  {analyzing ? 'Analyzing…' : 'Analyze with AI'}
+                </ThemedText>
+              </TouchableOpacity>
+              {canContinue && !analyzing ? (
+                <TouchableOpacity onPress={() => router.replace('/post-requirement/step2')} style={styles.skip}
+                  accessibilityRole="button">
+                  <ThemedText style={styles.skipText}>Skip — I&apos;ll choose the professional myself</ThemedText>
+                </TouchableOpacity>
+              ) : !canAnalyze ? (
+                <ThemedText style={styles.footerHint}>Add a photo or a few words to get started</ThemedText>
+              ) : null}
+            </>
+          )}
         </View>
       </KeyboardAvoidingView>
       {appAlert.element}
@@ -349,7 +363,7 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingTop: 12,
     paddingBottom: 120,
   },
   header: {
@@ -494,12 +508,19 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     marginTop: 14, textAlign: 'center',
   },
   footer: {
-    padding: 24,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 32 : 16,
     backgroundColor: t.card,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: t.borderSubtle,
   },
+  continueButtonOff: { backgroundColor: t.inputFilled, shadowOpacity: 0, elevation: 0 },
+  skip: { alignSelf: 'center', paddingTop: 10, paddingHorizontal: 8 },
+  skipText: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: t.textMuted },
+  footerHint: { fontSize: 12.5, lineHeight: 18, fontFamily: Fonts.poppins, color: t.textMuted, textAlign: 'center', paddingTop: 10 },
   continueButton: {
-    height: 60, borderRadius: 16,
+    height: 56, borderRadius: 16,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
     shadowColor: '#FFCE48',
     shadowOffset: { width: 0, height: 4 },

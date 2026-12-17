@@ -48,7 +48,8 @@ import {
   Star,
   Trash2,
   User,
-  XCircle
+  XCircle,
+  History
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
@@ -1346,6 +1347,7 @@ export default function ProfileScreen() {
 
         {jobHistory.length === 0 ? (
           <EmptyJobsState
+            icon={History}
             title="No job history yet"
             subtitle="Your completed & cancelled jobs will appear here."
           />
