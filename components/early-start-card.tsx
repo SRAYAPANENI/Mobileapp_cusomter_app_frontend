@@ -1,3 +1,4 @@
+import { EarlierTimeSheet } from '@/components/earlier-time-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { SkoFyApi } from '@/services/api';
@@ -5,7 +6,6 @@ import * as Haptics from 'expo-haptics';
 import { CalendarClock } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, TouchableOpacity, View } from 'react-native';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
 
 // Coming earlier than booked (skofy-backend app/services/early_start_service.py).
 // A booked visit's provider sets off shortly before its time; to have them
@@ -166,17 +166,12 @@ export function EarlyStartCard({ jobId, jobStatus, providerName, onError }: Prop
         </View>
       </View>
       {busy ? <ActivityIndicator color="#111827" /> : actions}
-      <DateTimePickerModal
-        isVisible={picking}
-        mode="datetime"
-        // Inside the range the picker allows, or it shows a time it won't take.
-        date={new Date(Math.min(scheduledAt - LEAST_EARLIER_MS,
-          Math.max(Date.now() + 30 * 60 * 1000, Math.min(scheduledAt - 60 * 60 * 1000, Date.now() + 3 * 3600 * 1000))))}
-        minimumDate={new Date()}
-        maximumDate={new Date(scheduledAt - LEAST_EARLIER_MS)}
-        minuteInterval={15}
-        onConfirm={ask}
-        onCancel={() => setPicking(false)}
+      <EarlierTimeSheet
+        visible={picking}
+        bookedAt={scheduledAt}
+        otherName={providerName}
+        onClose={() => setPicking(false)}
+        onPick={ask}
       />
     </View>
   );
