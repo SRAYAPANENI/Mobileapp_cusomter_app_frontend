@@ -209,7 +209,8 @@ const s = StyleSheet.create({
   day: { width: 56, paddingVertical: 10, borderRadius: 16, alignItems: 'center', gap: 2 },
   dayTop: { fontSize: 11.5, lineHeight: 15, fontFamily: Fonts.poppinsSemiBold },
   dayNum: { fontSize: 18, lineHeight: 23, fontFamily: Fonts.poppinsBold },
-  times: { flexGrow: 0, maxHeight: 300 },
+  // As tall as the sheet allows (85% of the screen), not a small box of its own.
+  times: { flexGrow: 0, flexShrink: 1 },
   part: { marginBottom: 12 },
   partName: { fontSize: 11, lineHeight: 15, fontFamily: Fonts.poppinsBold, letterSpacing: 0.6, marginBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

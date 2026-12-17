@@ -310,8 +310,9 @@ export default function DescribeProblemScreen() {
           )}
         </ScrollView>
 
-        {/* Footer — above the keyboard, so the next step is always in reach:
-            analyse first, then continue (or skip the analysis). */}
+        {/* Footer — above the keyboard, so both ways on are always in reach:
+            Analyze with AI, or Continue without it (they choose the
+            professional on the next step). Once analysed: Continue. */}
         <View style={fitBottom(styles.footer, bottomInset)}>
           {aiResult ? (
             <TouchableOpacity
@@ -324,29 +325,39 @@ export default function DescribeProblemScreen() {
             </TouchableOpacity>
           ) : (
             <>
-              <TouchableOpacity
-                style={[styles.continueButton, canAnalyze
-                  ? { backgroundColor: themeColors.brand }
-                  : styles.continueButtonOff]}
-                onPress={handleAnalyze}
-                disabled={!canAnalyze || analyzing}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !canAnalyze || analyzing, busy: analyzing }}
-              >
-                {analyzing ? <ActivityIndicator size="small" color="#000" />
-                  : <Sparkles size={20} color={canAnalyze ? '#000' : themeColors.textMuted} />}
-                <ThemedText style={[styles.continueButtonText, !canAnalyze && { color: themeColors.textMuted }]}>
-                  {analyzing ? 'Analyzing…' : 'Analyze with AI'}
-                </ThemedText>
-              </TouchableOpacity>
-              {canContinue && !analyzing ? (
-                <TouchableOpacity onPress={() => router.replace('/post-requirement/step2')} style={styles.skip}
-                  accessibilityRole="button">
-                  <ThemedText style={styles.skipText}>Skip — I&apos;ll choose the professional myself</ThemedText>
+              <View style={styles.footerRow}>
+                <TouchableOpacity
+                  style={[styles.continueButton, styles.rowButtonMain, canAnalyze
+                    ? { backgroundColor: themeColors.brand }
+                    : styles.continueButtonOff]}
+                  onPress={handleAnalyze}
+                  disabled={!canAnalyze || analyzing}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !canAnalyze || analyzing, busy: analyzing }}
+                >
+                  {analyzing ? <ActivityIndicator size="small" color="#000" />
+                    : <Sparkles size={18} color={canAnalyze ? '#000' : themeColors.textMuted} />}
+                  <ThemedText numberOfLines={1} style={[styles.rowButtonText, !canAnalyze && { color: themeColors.textMuted }]}>
+                    {analyzing ? 'Analyzing…' : 'Analyze with AI'}
+                  </ThemedText>
                 </TouchableOpacity>
-              ) : !canAnalyze ? (
+                <TouchableOpacity
+                  style={[styles.continueButton, styles.rowButtonSide,
+                    { backgroundColor: themeColors.card, borderColor: themeColors.border },
+                    (!canContinue || analyzing) && { opacity: 0.45 }]}
+                  onPress={() => router.replace('/post-requirement/step2')}
+                  disabled={!canContinue || analyzing}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue without AI"
+                  accessibilityState={{ disabled: !canContinue || analyzing }}
+                >
+                  <ThemedText numberOfLines={1} style={[styles.rowButtonText, { color: themeColors.textPrimary }]}>Continue</ThemedText>
+                  <ChevronRight size={18} color={themeColors.textPrimary} />
+                </TouchableOpacity>
+              </View>
+              {!canContinue && (
                 <ThemedText style={styles.footerHint}>Add a photo or a few words to get started</ThemedText>
-              ) : null}
+              )}
             </>
           )}
         </View>
@@ -515,9 +526,12 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: t.borderSubtle,
   },
+  footerRow: { flexDirection: 'row', gap: 10 },
+  // Analyze first and wider; Continue beside it, quieter — no shadow, a border.
+  rowButtonMain: { flex: 1.35, paddingHorizontal: 10 },
+  rowButtonSide: { flex: 1, paddingHorizontal: 10, borderWidth: 1.5, shadowOpacity: 0, elevation: 0 },
+  rowButtonText: { fontSize: 15.5, lineHeight: 21, fontFamily: Fonts.poppinsBold, color: '#000' },
   continueButtonOff: { backgroundColor: t.inputFilled, shadowOpacity: 0, elevation: 0 },
-  skip: { alignSelf: 'center', paddingTop: 10, paddingHorizontal: 8 },
-  skipText: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.poppinsSemiBold, color: t.textMuted },
   footerHint: { fontSize: 12.5, lineHeight: 18, fontFamily: Fonts.poppins, color: t.textMuted, textAlign: 'center', paddingTop: 10 },
   continueButton: {
     height: 56, borderRadius: 16,
