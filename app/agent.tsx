@@ -27,6 +27,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 type Tab = 'jobs' | 'settings';
 // How close to the bottom loads the next finished jobs.
 const NEAR_END_PX = 600;
+// Before the settings load: one object for good. A new one every render made
+// useAgentDraft reset its draft every render, and the screen never left its spinner.
+const NO_SETTINGS: AgentSettings = { enabled: false, wishes: null, min_rating: null, patience: 'BALANCED', by_profession: {} };
 
 // The customer's hiring agent, in one place (docs/AI_CUSTOMER_AGENT_DESIGN.md
 // §12): what it's doing on each open job right now, and how it chooses.
@@ -108,7 +111,7 @@ export default function AgentScreen() {
   };
 
   const draft = useAgentDraft({
-    settings: settings ?? { enabled: false, wishes: null, min_rating: null, patience: 'BALANCED', by_profession: {} },
+    settings: settings ?? NO_SETTINGS,
     openJobs: activeJobs,
     onSaved: (kept) => { setSettings(kept); load(); },
     onMessage: (kind, title, message) => appAlert.show(kind, title, message, undefined, 3500),
