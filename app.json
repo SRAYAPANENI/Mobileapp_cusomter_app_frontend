@@ -120,6 +120,7 @@
       "./plugins/with-call-screen.js",
       "./plugins/with-no-autofill-highlight.js",
       "@livekit/react-native-expo-plugin",
+      "./plugins/with-pod-deployment-target-floor.js",
       "./plugins/with-ios-scene-lifecycle.js"
     ],
     "experiments": {
