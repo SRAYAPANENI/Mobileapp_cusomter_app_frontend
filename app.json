@@ -119,7 +119,8 @@
       "./plugins/with-call-ringtone-channel.js",
       "./plugins/with-call-screen.js",
       "./plugins/with-no-autofill-highlight.js",
-      "@livekit/react-native-expo-plugin"
+      "@livekit/react-native-expo-plugin",
+      "./plugins/with-ios-scene-lifecycle.js"
     ],
     "experiments": {
       "typedRoutes": true,
