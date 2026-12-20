@@ -58,6 +58,8 @@ export function cancelledLine(cause: string | null | undefined): string {
     case 'PROVIDER':
     case 'BUSINESS':
       return 'Your provider cancelled this job.';
+    case 'FEE_UNPAID':
+      return 'Your provider cancelled because the visiting fee wasn’t paid.';
     case 'NO_SHOW':
       return 'Your provider didn’t set off in time, so this job was cancelled.';
     case 'PICKUP_REFUSED':
