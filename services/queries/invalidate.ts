@@ -10,9 +10,23 @@ const AFFECTS: { prefix: string; keys: readonly (readonly string[])[] }[] = [
   { prefix: '/payments', keys: [qk.jobs.all] },
 ];
 
+type WriteListener = (path: string) => void;
+const writeListeners = new Set<WriteListener>();
+
+/** Something outside the cached reads that follows a write — the
+ * notification bar's countdowns (services/countdowns.ts). Returns the way to
+ * stop listening. */
+export function onWrite(listener: WriteListener): () => void {
+  writeListeners.add(listener);
+  return () => { writeListeners.delete(listener); };
+}
+
 export function afterWrite(endpoint: string, method: string | undefined) {
   if (!method || method.toUpperCase() === 'GET') return;
   const path = endpoint.split('?')[0];
+  writeListeners.forEach((listener) => {
+    try { listener(path); } catch { /* a listener never breaks the write */ }
+  });
   for (const { prefix, keys } of AFFECTS) {
     if (path.startsWith(prefix)) keys.forEach((queryKey) => { queryClient.invalidateQueries({ queryKey }); });
   }

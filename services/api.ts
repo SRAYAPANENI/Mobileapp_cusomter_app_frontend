@@ -124,6 +124,19 @@ async function readSecure(key: string): Promise<string | null> {
 // to forget it; it's forgotten whenever the session is cleared (sign-out,
 // deleted account, an ended session), so the next account never sees it.
 const signOutForgets = new Set<() => void>();
+/** Something Rez is about to do unless stopped, or a hire to undo (app/domain/countdowns.py). */
+export interface Countdown {
+  key: string;
+  kind: 'OWN_PICK' | 'TEAM_PICK' | 'QUOTE' | 'SWAP' | 'TEAM_JOIN' | 'TEAM_HOURS' | 'HIRE_UNDO';
+  ref: string;
+  title: string;
+  body: string;
+  act_at: string;
+  route: string;
+  button: 'Stop' | 'Undo';
+  token: string;
+}
+
 export function forgetOnSignOut(forget: () => void): () => void {
   signOutForgets.add(forget);
   return () => { signOutForgets.delete(forget); };
@@ -310,11 +323,23 @@ export interface AuthUser {
   account_restored?: boolean;
 }
 
+/** What to tell the person when a call failed: the server's own words when
+ * it gave a reason (an ApiError — "You have a booked job with this skill"),
+ * else `fallback`. Screens show this, not a fixed "Something went wrong",
+ * so the reason isn't lost (docs/ERROR_HANDLING.md). */
+export function errorText(err: unknown, fallback: string): string {
+  const e = err as { error_code?: unknown; message?: unknown } | null;
+  return e && typeof e === 'object' && typeof e.error_code === 'string' && typeof e.message === 'string' && e.message
+    ? e.message : fallback;
+}
+
 export interface ApiError {
   success: false;
   error_code: string;
   message: string;
   details: Record<string, any>;
+  /** Which request it was, for support to find in the server's logs. */
+  request_id?: string;
 }
 
 // ─── CORE REQUEST ────────────────────────────────────────────────────────────
@@ -558,6 +583,11 @@ async function _parseResponse<T>(response: Response): Promise<T> {
     } as ApiError;
   }
   if (!response.ok) {
+    // Our side broke (a 500): the message says so, with a short reference
+    // the person can quote to support — the server's logs carry the full ID.
+    if (json?.error_code === 'INTERNAL_ERROR' && typeof json.request_id === 'string') {
+      json.message = `${json.message} (Ref: ${json.request_id.slice(0, 8)})`;
+    }
     throw json as ApiError;
   }
   // Backend wraps all responses in { success: true, data: ... }
@@ -2167,6 +2197,24 @@ export const SkoFyApi = {
     forSeveral: async (skillIds: string[], unit: 'HOUR' | 'DAY' | 'NIGHT', lat: number, lng: number): Promise<SeveralSkillsGuide | null> =>
       request(`/price-guide/several?${skillIds.map((id) => `skill_id=${id}`).join('&')}&unit=${unit}&lat=${lat}&lng=${lng}`) as any,
   },
+
+  // ── Countdowns and lock-screen cards (docs/NOTIFICATIONS_DESIGN.md) ───────
+  countdowns: {
+    /** Their Rez's hires they can still undo, free, soonest first. */
+    list: async (): Promise<Countdown[]> => request('/customers/me/countdowns') as any,
+    /** The Undo on a notification: the token is the key, no login needed. */
+    stop: async (token: string): Promise<{ stopped: boolean; key: string }> =>
+      request('/countdowns/stop', { method: 'POST', body: JSON.stringify({ token }), skipAuth: true }) as any,
+  },
+  liveActivities: {
+    saveStartToken: async (attributes: 'Countdown' | 'JobTracker', token: string, previous: string | null) =>
+      request('/me/live-activities/start-token', { method: 'PUT', body: JSON.stringify({ attributes, token, previous }) }),
+    saveActivityToken: async (key: string, token: string) =>
+      request('/me/live-activities/activity-token', { method: 'PUT', body: JSON.stringify({ key, token }) }),
+    forget: async (key: string) => request(`/me/live-activities/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  },  /** A hired job's steps, the same fields a push carries ({} when not theirs to track). */
+  jobProgress: async (jobId: string): Promise<Record<string, string>> => request(`/jobs/${jobId}/progress`) as any,
+
 
   strikes: {
     mine: async (): Promise<{ level: number; consequences_enabled: boolean; strikes: StrikeView[] }> =>

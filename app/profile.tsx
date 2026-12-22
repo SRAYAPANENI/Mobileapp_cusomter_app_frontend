@@ -12,7 +12,7 @@ import { useOfflinePage } from '@/components/offline-gate';
 import { GooglePlacesService, GooglePlaceSuggestion } from '@/services/google-places';
 import { looksLikeLink, placeFromLink } from '@/services/location-link';
 import { PasteLocationLink } from '@/components/paste-location-link';
-import { SkoFyApi } from '@/services/api';
+import { SkoFyApi, errorText } from '@/services/api';
 import { clearHomeCache } from '@/services/homeCache';
 import { AppLock } from '@/services/appLock';
 import { signOutDevice } from '@/services/callManager';
@@ -498,7 +498,7 @@ export default function ProfileScreen() {
       } catch (err) {
         console.error('Failed to save profile photo:', err);
         setUserData(prev => ({ ...prev, profileImage: prevImage }));
-        setTimeout(() => showAlert('error', 'Error', 'Failed to save photo. Try again.'), 300);
+        setTimeout(() => showAlert('error', 'Error', errorText(err, 'Failed to save photo. Try again.')), 300);
       }
     }
   };
@@ -527,7 +527,7 @@ export default function ProfileScreen() {
         showAlert('success', 'Saved', 'ID document updated.');
       } catch (err) {
         console.error('Failed to save ID document:', err);
-        showAlert('error', 'Error', 'Failed to save ID document. Try again.');
+        showAlert('error', 'Error', errorText(err, 'Failed to save ID document. Try again.'));
       }
     }
   };
@@ -554,7 +554,7 @@ export default function ProfileScreen() {
       // instead of leaving the UI claiming it was removed when it wasn't.
       setIdDocSlots(prev => { const s = [...prev]; s[slotIdx] = prevSlot; return s; });
       setIdDocBase64(prev => { const s = [...prev]; s[slotIdx] = prevBase64Val; return s; });
-      showAlert('error', 'Error', 'Failed to remove document. Try again.');
+      showAlert('error', 'Error', errorText(err, 'Failed to remove document. Try again.'));
     }
   };
 
@@ -570,7 +570,7 @@ export default function ProfileScreen() {
       // photo was removed when the server still has it. This also used to
       // show a "removed" success alert unconditionally, even on failure.
       setUserData(prev => ({ ...prev, profileImage: prevImage }));
-      showAlert('error', 'Error', 'Failed to remove photo. Try again.');
+      showAlert('error', 'Error', errorText(err, 'Failed to remove photo. Try again.'));
     }
   };
 
@@ -648,8 +648,8 @@ export default function ProfileScreen() {
     if (addr.id) {
       try {
         await SkoFyApi.addresses.delete(addr.id);
-      } catch {
-        showAlert('error', 'Error', 'Failed to delete address. Please try again.');
+      } catch (err) {
+        showAlert('error', 'Error', errorText(err, 'Failed to delete address. Please try again.'));
         return;
       }
     }

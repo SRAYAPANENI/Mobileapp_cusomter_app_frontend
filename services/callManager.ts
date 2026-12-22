@@ -15,6 +15,8 @@ import { stopAppConfigSocket } from './app-config-socket';
 import { applyAgentStatus, entryFromPush, removeAgentJob } from './agentBoard';
 import { forgetRatingSkipped } from './ratingReminders';
 import { clearJobTracker, showJobTracker, sweepJobTrackers } from './jobTracker';
+import { COUNTDOWN_IOS_CATEGORIES, STOP_ACTION, handleCountdownPress, isCountdown, recheckUndoFor, showCountdownPush } from './countdowns';
+import { initLiveActivities, showJobActivity } from './liveActivities';
 import { openJobScreen } from './jobScreens';
 import { isScreenInFront, openScreen } from './openScreens';
 
@@ -719,6 +721,11 @@ const UNTRACK = ['job_reopened', 'job_cancelled', 'job_expired'];
  *  that job goes too: it's hired. */
 async function trackJob(data: Record<string, any> | undefined): Promise<boolean> {
   const jobId = data?.job_id as string | undefined;
+  // iPhone with the app open: the job's lock-screen card now (closed, the server moves it).
+  if (Platform.OS === 'ios') {
+    await showJobActivity(data);
+    return false;
+  }
   if (jobId && !data?.track_steps && UNTRACK.includes(String(data?.type))) await clearJobTracker(jobId);
   if (!(await showJobTracker(data))) return false;
   if (jobId) await removeAgentJob(jobId).catch(() => {});
@@ -863,7 +870,43 @@ export function registerSpeakerHandler(fn: (() => void) | null) {
   speakerHandler = fn;
 }
 
+/** A push about a hire their agent made alone, still undoable: its pinned
+ *  line with the countdown and Undo (services/countdowns.ts), next to the
+ *  job's tracker. True when the push needs nothing else shown. */
+async function countUndo(data: Record<string, any> | undefined): Promise<boolean> {
+  if (!(await showCountdownPush(data))) {
+    // Any other news about the job may close its undo window (they set off).
+    if (data?.job_id) recheckUndoFor(String(data.job_id)).catch(() => {});
+    return false;
+  }
+  if (await trackJob(data)) return true;
+  if (data?.job_id) await removeAgentJob(String(data.job_id)).catch(() => {});
+  return true;
+}
+
+/** A countdown's screen ("/service-room?jobId=…"), opened the way the app's
+ * other notifications open it — a room already open is gone back to, not
+ * stacked again. */
+function openCountdownRoute(route: string): void {
+  const [path, query = ''] = route.split('?');
+  const params: Record<string, string> = {};
+  for (const pair of query.split('&').filter(Boolean)) {
+    const [k, v = ''] = pair.split('=');
+    params[decodeURIComponent(k)] = decodeURIComponent(v);
+  }
+  if (params.jobId) { openJobScreen(path, params.jobId); return; }
+  router.push({ pathname: path, params } as any);
+}
+
 function handleNotifeeEvent(type: EventType, detail: any) {
+  // A hire to undo (services/countdowns.ts): Undo works without the app;
+  // a tap opens the job. The line goes when the window closes.
+  if (isCountdown(detail.notification?.data) && (type === EventType.PRESS || type === EventType.ACTION_PRESS)) {
+    handleCountdownPress(detail.notification.data, detail.pressAction?.id)
+      .then((route) => { if (route) safeNavigate(() => openCountdownRoute(route)); })
+      .catch(() => {});
+    return;
+  }
   // A job's tracker (services/jobTracker.ts): its screen; it stays while the job's going.
   const trackerJobId = detail.notification?.data?.trackerJobId as string | undefined;
   if (trackerJobId && (type === EventType.PRESS || type === EventType.ACTION_PRESS)) {
@@ -1592,6 +1635,7 @@ export function registerBackgroundHandler() {
       handleCallCancelled(remoteMessage.data.job_id as string, (remoteMessage.data.caller_name as string) || 'them');
       return;
     }
+    if (await countUndo(remoteMessage.data)) return;
     if (await trackJob(remoteMessage.data)) return;
     if (remoteMessage.data?.type === 'job_started') {
       await showJobStartedNotification(
@@ -1735,6 +1779,12 @@ export function registerBackgroundHandler() {
     await showGeneralNotification(remoteMessage.data);
   });
   notifee.onBackgroundEvent(async ({ type, detail }) => {
+    // Stop / Undo from the bar runs with the app closed: Android keeps this
+    // task alive only while its promise is pending, so the call is awaited.
+    if (type === EventType.ACTION_PRESS && detail.pressAction?.id === STOP_ACTION && isCountdown(detail.notification?.data)) {
+      await handleCountdownPress(detail.notification!.data!, detail.pressAction?.id).catch(() => null);
+      return;
+    }
     handleNotifeeEvent(type, detail);
   });
   registerForegroundServiceTask();
@@ -1817,12 +1867,20 @@ export function initCallManager() {
   // Through the one place that asks, so the home screen's nudge waits for the answer.
   askNotificationPermission();
 
+  // iOS shows a notification's buttons only for a category registered first:
+  // Undo on a hire their agent made (services/countdowns.ts).
+  if (Platform.OS === 'ios') {
+    notifee.setNotificationCategories(COUNTDOWN_IOS_CATEGORIES)
+      .catch((err) => console.error('Failed to register notification categories:', err));
+  }
+
   messaging().onMessage(async (remoteMessage) => {
     if (!(await hasSession())) return;
     if (remoteMessage.data?.type === 'call_cancelled') {
       handleCallCancelled(remoteMessage.data.job_id as string, (remoteMessage.data.caller_name as string) || 'them');
       return;
     }
+    if (await countUndo(remoteMessage.data)) return;
     if (await trackJob(remoteMessage.data)) return;
     if (remoteMessage.data?.type === 'job_started') {
       await showJobStartedNotification(
@@ -1981,6 +2039,9 @@ export async function registerFcmToken() {
     // Non-fatal — calling still works in foreground via the WebSocket either way.
     console.warn('registerFcmToken failed', e);
   }
+
+  // iPhone: the keys for its lock-screen cards (services/liveActivities.ts).
+  initLiveActivities();
 
   // Also re-arm VoIP token registration. setupCallKeepForIOS() (called once
   // from initCallManager() at app mount, unconditionally, before auth state

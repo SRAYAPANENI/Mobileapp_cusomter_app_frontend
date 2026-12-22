@@ -45,7 +45,8 @@ interface Tracked {
 }
 
 function read(data: Record<string, any> | undefined): Tracked | null {
-  if (!data?.job_id || !data?.track_steps) return null;
+  // The provider's own view of a job (a person with both apps) isn't this app's.
+  if (!data?.job_id || !data?.track_steps || (data.track_for && data.track_for !== 'customer')) return null;
   const steps = String(data.track_steps).split('|').filter(Boolean);
   const at = Number(data.track_at);
   if (steps.length < 2 || !Number.isInteger(at) || at < 0 || at >= steps.length) return null;

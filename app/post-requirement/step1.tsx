@@ -14,18 +14,20 @@ import {
   ArrowLeft,
   Camera,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   MapPin,
   Sparkles,
   X,
 } from 'lucide-react-native';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Keyboard, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text, TextInput } from '@/components/scaled-text';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { fitBottom, useBottomInset } from '@/hooks/use-bottom-inset';
+import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
 import AnimatedLogoMark from '@/components/animated-logo-mark';
 
 // The most a job's upload takes (POST /jobs/upload-media keeps the first 10)
@@ -55,6 +57,26 @@ export default function DescribeProblemScreen() {
   const [analyzing, setAnalyzing] = useState(false);
   const [aiResult, setAiResult] = useState<AiResult | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  // While typing, the two big buttons step aside for a slim bar (Done,
+  // Analyze) and the description box is scrolled up into view, so the
+  // keyboard and the footer no longer cover half of it.
+  const typing = useKeyboardVisible();
+  const scrollRef = useRef<ScrollView>(null);
+  const boxY = useRef(0);        // the photos-and-words box, within the page
+  const inputY = useRef(0);      // the words, within the box
+  const showResult = useRef(false);
+  useEffect(() => {
+    if (!typing) return;
+    const id = setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, boxY.current + inputY.current - 12), animated: true }), 60);
+    return () => clearTimeout(id);
+  }, [typing]);
+  // What the AI found (or why it couldn't), brought into view once it's drawn.
+  const revealAt = (y: number) => {
+    if (!showResult.current) return;
+    showResult.current = false;
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true }), 120);
+  };
 
   useEffect(() => {
     const updates: Partial<Parameters<typeof updateData>[0]> = {};
@@ -100,6 +122,9 @@ export default function DescribeProblemScreen() {
       return;
     }
 
+    // Analyzing closes the keyboard: the answer comes up below the box.
+    Keyboard.dismiss();
+    showResult.current = true;
     setAnalyzing(true);
     setAiError(null);
     setAiResult(null);
@@ -138,13 +163,18 @@ export default function DescribeProblemScreen() {
         startOnline: result.venue === 'ONLINE',
       });
     } catch (e: any) {
-      const msg = e?.message || '';
-      if (msg.includes('401') || msg.includes('auth')) {
-        setAiError('AI service not configured. Please contact support.');
-      } else if (msg.includes('Network')) {
-        setAiError('Cannot reach server. Check your connection.');
+      // By the error's code (services/api.ts), not its wording: the wording
+      // never said "Network", so a dropped connection read as "AI failed".
+      const code = e?.error_code as string | undefined;
+      if (code === 'NETWORK_ERROR' || code === 'TIMEOUT' || code === 'INVALID_RESPONSE') {
+        setAiError(e.message);
+      } else if (code === 'SESSION_EXPIRED') {
+        setAiError('Please sign in again to use AI analysis.');
+      } else if (code === 'RATE_LIMITED') {
+        setAiError("You've analysed a lot just now — wait a minute, or continue without it.");
       } else {
-        setAiError('AI analysis failed. You can still continue manually.');
+        setAiError(e?.error_code ? `${e.message} You can still continue without it.`
+          : 'AI analysis failed. You can still continue without it.');
       }
     } finally {
       setAnalyzing(false);
@@ -175,21 +205,32 @@ export default function DescribeProblemScreen() {
         behavior="padding"
         style={{ flex: 1 }}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
           {/* Header */}
-          <View style={styles.header}>
+          {/* Typing: the logo and the big title shrink to one line beside
+              Back, so the box has the room. Back in full once it closes. */}
+          <View style={[styles.header, typing && styles.headerTyping]}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')}>
               <ArrowLeft size={24} color={themeColors.text} />
             </TouchableOpacity>
-            <AnimatedLogoMark size={60} />
+            {typing ? (
+              <Animated.View entering={FadeIn.duration(160)}>
+                <ThemedText style={styles.titleTyping} numberOfLines={1}>Describe Your Problem</ThemedText>
+              </Animated.View>
+            ) : (
+              <AnimatedLogoMark size={60} />
+            )}
           </View>
 
           {/* Title */}
-          <Animated.View entering={FadeInUp.delay(200)} style={styles.titleSection}>
-            <ThemedText style={styles.title}>Describe Your Problem</ThemedText>
-            <ThemedText style={styles.subtitle}>Upload photos – AI will identify the problem and suggest the right professional.</ThemedText>
-          </Animated.View>
+          {!typing && (
+            <Animated.View entering={FadeInUp.duration(200)} style={styles.titleSection}>
+              <ThemedText style={styles.title}>Describe Your Problem</ThemedText>
+              <ThemedText style={styles.subtitle}>Upload photos – AI will identify the problem and suggest the right professional.</ThemedText>
+            </Animated.View>
+          )}
 
           {/* Whether this is On-site or Remote is decided later, as the
               last step before posting — not here. If a location was
@@ -205,7 +246,8 @@ export default function DescribeProblemScreen() {
           ) : null}
 
           {/* Media Upload */}
-          <Animated.View entering={FadeInUp.delay(400)} style={styles.mediaContainer}>
+          <Animated.View entering={FadeInUp.delay(400)} style={styles.mediaContainer}
+            onLayout={(e) => { boxY.current = e.nativeEvent.layout.y; }}>
             <TouchableOpacity style={[styles.photoCard, room <= 0 && { opacity: 0.6 }]} onPress={pickPhotos}
               activeOpacity={0.8} disabled={room <= 0}>
               <View style={[styles.iconCircle, { backgroundColor: '#FFF8E1' }]}>
@@ -238,7 +280,7 @@ export default function DescribeProblemScreen() {
               </ScrollView>
             )}
 
-            <View style={styles.inputWrapper}>
+            <View style={styles.inputWrapper} onLayout={(e) => { inputY.current = e.nativeEvent.layout.y; }}>
               <TextInput
                 style={styles.textInput}
                 placeholder="Describe the issue in your own words (optional)"
@@ -254,14 +296,14 @@ export default function DescribeProblemScreen() {
 
           {/* AI Error */}
           {aiError && (
-            <Animated.View entering={FadeIn} style={styles.errorBox}>
+            <Animated.View entering={FadeIn} style={styles.errorBox} onLayout={(e) => revealAt(e.nativeEvent.layout.y)}>
               <ThemedText style={styles.errorText}>{aiError}</ThemedText>
             </Animated.View>
           )}
 
           {/* AI Result Card */}
           {aiResult && (
-            <Animated.View entering={FadeIn} style={styles.aiResultCard}>
+            <Animated.View entering={FadeIn} style={styles.aiResultCard} onLayout={(e) => revealAt(e.nativeEvent.layout.y)}>
               <View style={styles.aiResultHeader}>
                 <View style={styles.aiResultBadge}>
                   <Sparkles size={14} color="#000" />
@@ -310,10 +352,36 @@ export default function DescribeProblemScreen() {
           )}
         </ScrollView>
 
-        {/* Footer — above the keyboard, so both ways on are always in reach:
+        {/* Typing: a slim bar on the keyboard — Done closes it; Analyze
+            (once there's something to read) closes it and reads. */}
+        {typing && (
+          <Animated.View entering={FadeIn.duration(160)} style={styles.typingBar}>
+            <TouchableOpacity style={styles.doneButton} onPress={() => Keyboard.dismiss()} hitSlop={8}
+              accessibilityRole="button" accessibilityLabel="Done typing">
+              <ChevronDown size={18} color={themeColors.textPrimary} />
+              <ThemedText style={styles.doneText}>Done</ThemedText>
+            </TouchableOpacity>
+            {!aiResult && (
+              <TouchableOpacity
+                style={[styles.analyzePill, canAnalyze ? { backgroundColor: themeColors.brand } : styles.continueButtonOff]}
+                onPress={handleAnalyze}
+                disabled={!canAnalyze || analyzing}
+                accessibilityRole="button"
+                accessibilityLabel="Analyze with AI"
+                accessibilityState={{ disabled: !canAnalyze || analyzing, busy: analyzing }}
+              >
+                <Sparkles size={16} color={canAnalyze ? '#000' : themeColors.textMuted} />
+                <ThemedText style={[styles.analyzePillText, !canAnalyze && { color: themeColors.textMuted }]}>Analyze with AI</ThemedText>
+              </TouchableOpacity>
+            )}
+          </Animated.View>
+        )}
+
+        {/* Footer — both ways on, in reach once the keyboard is closed:
             Analyze with AI, or Continue without it (they choose the
             professional on the next step). Once analysed: Continue. */}
-        <View style={fitBottom(styles.footer, bottomInset)}>
+        {!typing && (
+        <Animated.View entering={FadeIn.duration(180)} style={fitBottom(styles.footer, bottomInset)}>
           {aiResult ? (
             <TouchableOpacity
               style={[styles.continueButton, { backgroundColor: themeColors.brand }]}
@@ -360,7 +428,8 @@ export default function DescribeProblemScreen() {
               )}
             </>
           )}
-        </View>
+        </Animated.View>
+        )}
       </KeyboardAvoidingView>
       {appAlert.element}
       {photoPicker.element}
@@ -384,6 +453,8 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     marginBottom: 40,
   },
   backButton: { position: 'absolute', left: 0, padding: 8 },
+  headerTyping: { minHeight: 40, marginBottom: 16 },
+  titleTyping: { fontSize: 17, lineHeight: 24, fontFamily: Fonts.poppinsBold, color: t.textPrimary, paddingHorizontal: 44 },
   titleSection: { alignItems: 'center', marginBottom: 32 },
   // Its own line height: the default one is shorter than this size, and
   // Android cut off the tops of the letters.
@@ -527,6 +598,20 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     borderTopColor: t.borderSubtle,
   },
   footerRow: { flexDirection: 'row', gap: 10 },
+  // On the keyboard while typing: slim, so the box stays in view.
+  typingBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 16, paddingVertical: 8,
+    backgroundColor: t.card,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.borderSubtle,
+  },
+  doneButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 4 },
+  doneText: { fontSize: 15, lineHeight: 20, fontFamily: Fonts.poppinsSemiBold, color: t.textPrimary },
+  analyzePill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    height: 40, paddingHorizontal: 16, borderRadius: 20,
+  },
+  analyzePillText: { fontSize: 14, lineHeight: 19, fontFamily: Fonts.poppinsBold, color: '#000' },
   // Analyze first and wider; Continue beside it, quieter — no shadow, a border.
   rowButtonMain: { flex: 1.35, paddingHorizontal: 10 },
   rowButtonSide: { flex: 1, paddingHorizontal: 10, borderWidth: 1.5, shadowOpacity: 0, elevation: 0 },

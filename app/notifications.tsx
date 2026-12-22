@@ -4,7 +4,7 @@ import { NoInternetState } from '@/components/no-internet-state';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { SkoFyApi } from '@/services/api';
+import { SkoFyApi, errorText } from '@/services/api';
 import { useAppAlert } from '@/components/app-alert';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
@@ -161,9 +161,9 @@ export default function NotificationsScreen() {
           setItems([]);
           try {
             await SkoFyApi.notifications.clearAll(newestCreatedAt(before));
-          } catch {
+          } catch (err) {
             setItems(before);
-            appAlert.show('error', 'Could not clear', 'Please check your connection and try again.');
+            appAlert.show('error', 'Could not clear', errorText(err, 'Please check your connection and try again.'));
           }
         },
       },

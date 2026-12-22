@@ -7,7 +7,8 @@
  * when it decides (the system's own chronometer: it ticks without any push)
  * and how far along it is. Quiet updates replace each job's notification in
  * place without a sound; a pick or "needs you" makes that same notification
- * alert. A job that's done, paused or off leaves the group.
+ * alert. A job that's done, paused or off leaves the group. Every line is
+ * pinned while it shows: "Clear all" leaves it (docs/NOTIFICATIONS_DESIGN.md).
  *
  * The server sends a job's status only when it changes (agent_status data
  * pushes); what was last shown is kept on the phone, so the summary can be
@@ -221,6 +222,8 @@ async function render(stored: Stored, alert: { jobId: string; body?: string } | 
     data: { agentHub: '1' },
     android: {
       channelId: LIVE_CHANNEL, groupId: GROUP, groupSummary: true, onlyAlertOnce: true, color: '#FFCE48',
+      // Running, not news: "Clear all" leaves it; it goes when no job is left (docs/NOTIFICATIONS_DESIGN.md).
+      ongoing: true, autoCancel: false,
       pressAction: { id: 'default' },
       style: { type: AndroidStyle.INBOX, lines: entries.slice(0, 6).map((e) => `${e.jobTitle} — ${speak(e.headline)}`) },
     },
@@ -245,6 +248,10 @@ async function showJob(e: BoardEntry, alerting: boolean, alertBody?: string): Pr
       groupId: GROUP,
       // A line that's only being redrawn doesn't buzz again.
       onlyAlertOnce: !alerting,
+      // Pinned while the agent works on the job or waits on them: it leaves
+      // when the job is hired, paused or done, never by "Clear all".
+      ongoing: true,
+      autoCancel: false,
       color: ready ? '#059669' : '#FFCE48',
       pressAction: { id: 'default' },
       // The system counts down to when it decides — no push needed for that.
