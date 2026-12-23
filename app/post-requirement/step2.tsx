@@ -7,6 +7,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { usePostRequirement } from '@/context/PostRequirementContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { router } from 'expo-router';
+import { usePostStepBack } from '@/hooks/use-post-step-back';
 import {
   ArrowLeft,
   Calendar as CalendarIcon,
@@ -77,6 +78,8 @@ export default function VerifyProblemScreen() {
   const themeColors = Colors[colorScheme];
   const styles = React.useMemo(() => makeStyles(themeColors), [colorScheme]);
   const { data, updateData } = usePostRequirement();
+  // Back (arrow or Android's) is step 1, with the draft kept.
+  const goBack = usePostStepBack('/post-requirement/step1');
 
   // Modal States
   const [showProfessionModal, setShowProfessionModal] = useState(false);
@@ -279,7 +282,7 @@ export default function VerifyProblemScreen() {
           <View style={styles.header}>
             <TouchableOpacity
               style={styles.backButton}
-              onPress={() => router.back()}
+              onPress={goBack}
             >
               <ArrowLeft size={24} color={themeColors.text} />
             </TouchableOpacity>

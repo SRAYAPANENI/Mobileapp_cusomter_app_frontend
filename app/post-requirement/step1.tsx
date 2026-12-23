@@ -9,7 +9,8 @@ import { Image } from 'expo-image';
 import { File } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { usePhotoPicker } from '@/components/photo-picker';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { usePostStepBack } from '@/hooks/use-post-step-back';
 import {
   ArrowLeft,
   Camera,
@@ -20,8 +21,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react-native';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Keyboard, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text, TextInput } from '@/components/scaled-text';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,7 +53,8 @@ export default function DescribeProblemScreen() {
   // Camera or gallery for photos, in the app's own popup (components/photo-picker.tsx).
   const photoPicker = usePhotoPicker();
   const { data, updateData, startNew } = usePostRequirement();
-  const params = useLocalSearchParams<{ selectedAddress?: string; lat?: string; lng?: string; profession?: string }>();
+  // `resume`: back from step 2 — the draft is kept, not started again.
+  const params = useLocalSearchParams<{ selectedAddress?: string; lat?: string; lng?: string; profession?: string; resume?: string }>();
 
   const [analyzing, setAnalyzing] = useState(false);
   const [aiResult, setAiResult] = useState<AiResult | null>(null);
@@ -79,6 +81,7 @@ export default function DescribeProblemScreen() {
   };
 
   useEffect(() => {
+    if (params.resume === '1') return;
     const updates: Partial<Parameters<typeof updateData>[0]> = {};
     if (params.selectedAddress) {
       updates.address = params.selectedAddress;
@@ -188,16 +191,7 @@ export default function DescribeProblemScreen() {
   // (On-site needs one, Remote doesn't), which isn't decided yet here.
   const canContinue = data.description.trim().length > 0 || data.media.length > 0 || aiResult !== null;
 
-  useFocusEffect(
-    useCallback(() => {
-      const backAction = () => {
-        router.canGoBack() ? router.back() : router.replace('/(tabs)/home');
-        return true;
-      };
-      const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
-      return () => backHandler.remove();
-    }, [])
-  );
+  const goBack = usePostStepBack(null);
 
   return (
     <ThemedView style={[styles.container, { paddingTop: topInset }]}>
@@ -212,7 +206,7 @@ export default function DescribeProblemScreen() {
           {/* Typing: the logo and the big title shrink to one line beside
               Back, so the box has the room. Back in full once it closes. */}
           <View style={[styles.header, typing && styles.headerTyping]}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')}>
+            <TouchableOpacity style={styles.backButton} onPress={goBack}>
               <ArrowLeft size={24} color={themeColors.text} />
             </TouchableOpacity>
             {typing ? (

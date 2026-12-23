@@ -290,6 +290,16 @@ function SearchingDots() {
 
 /** For a state update from a poll: keeps what's shown when nothing changed,
  * so a poll with nothing new doesn't redraw Home (docs/APP_DATA_ARCHITECTURE.md). */
+const DETECTING = 'Detecting Location...';
+
+/** Metres between two fixes (equirectangular: fine at these distances). */
+function metresBetween(a: Location.LocationObject, b: Location.LocationObject): number {
+  const toRad = Math.PI / 180;
+  const x = (b.coords.longitude - a.coords.longitude) * toRad * Math.cos(((a.coords.latitude + b.coords.latitude) / 2) * toRad);
+  const y = (b.coords.latitude - a.coords.latitude) * toRad;
+  return Math.sqrt(x * x + y * y) * 6_371_000;
+}
+
 function keepIfSame<T>(next: T) {
   const text = JSON.stringify(next);
   return (prev: T) => (JSON.stringify(prev) === text ? prev : next);
@@ -305,14 +315,22 @@ export default function HomeScreen() {
   // Back online with a location already: catch its dashboard up quietly (it
   // isn't on the shared cache) — not the permission prompt again. Nothing
   // loaded yet is useOfflinePage's, below.
-  useReloadWhenBackOnline(() => {
-    if (location) refreshDashboard(location.coords.latitude, location.coords.longitude);
-  });
+  useReloadWhenBackOnline(() => { void refreshHere(); });
   const { data: appConfig } = useAppConfig();
   // States
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
-  const [address, setAddress] = useState<string>('Detecting Location...');
+  const [address, setAddress] = useState<string>(DETECTING);
+  // The first load only: the skeleton shows while it's on and nothing (not
+  // even a cached place) is known yet. Re-detecting never turns it back on.
   const [loading, setLoading] = useState(true);
+  // Re-detecting (or the first fix) in progress: a spinner on the address,
+  // the rest of Home stays as it is.
+  const [detecting, setDetecting] = useState(false);
+  const detectingRef = useRef(false);
+  // The latest fix, for refreshes that shouldn't restart every time it
+  // changes (the focus refresh and the 15-second poll below).
+  const locationRef = useRef<Location.LocationObject | null>(null);
+  useEffect(() => { locationRef.current = location; }, [location]);
   const [serviceProviders, setServiceProviders] = useState<ServiceProvider[]>([]);
   // Empty until the real profile loads — this used to default to a
   // developer's own name ('Sumanth'), which stayed on screen permanently
@@ -416,9 +434,10 @@ export default function HomeScreen() {
         router.setParams({ triggerPickupDrop: '' });
       }
 
-      if (location) {
-        refreshDashboard(location.coords.latitude, location.coords.longitude);
-      }
+      // Coming back to Home: what changed meanwhile. Read from the ref — with
+      // `location` as a dependency this ran again (and refetched everything)
+      // every time the fix changed, e.g. twice per re-detect.
+      void refreshHere();
 
       SkoFyApi.notifications.unreadCount()
         .then(setUnreadNotifCount)
@@ -447,7 +466,7 @@ export default function HomeScreen() {
     // isExitModalVisible/location would still run a stale closure that
     // read an old (pre-navigation) value of this param, silently skipping
     // the Book Now chooser below.
-    }, [isExitModalVisible, location, params.triggerBookLocation, params.rebookProviderId, params.triggerPickupDrop])
+    }, [params.triggerBookLocation, params.rebookProviderId, params.triggerPickupDrop])
   );
 
   // Periodic live refresh while this tab stays focused — the focus effect
@@ -456,12 +475,9 @@ export default function HomeScreen() {
   // customer switched tabs away and back or pulled to refresh manually.
   useFocusEffect(
     useCallback(() => {
-      if (!location) return;
-      const interval = setInterval(() => {
-        refreshDashboard(location.coords.latitude, location.coords.longitude);
-      }, 15000);
+      const interval = setInterval(() => { void refreshHere(); }, 15000);
       return () => clearInterval(interval);
-    }, [location])
+    }, [])
   );
 
   const [jobs, setJobs] = useState<ActiveJob[]>([]);
@@ -499,9 +515,9 @@ export default function HomeScreen() {
       setRegularProviders(keepIfSame(Array.isArray(data) ? data : []));
     } catch { /* dashboard still works without this section */ }
   };
-  // On every focus, not just first mount — returning to Home after finishing
-  // a 2nd job with the same provider should show them here straight away.
-  useFocusEffect(useCallback(() => { fetchRegularProviders(); }, []));
+  // Refreshed on every focus with the rest of Home (refreshDashboard, which
+  // no longer waits for a location), so a 2nd job with the same provider
+  // shows them here straight away.
 
   const dismissJob = (jobId: string) => {
     // Optimistic local update so card disappears instantly
@@ -520,7 +536,7 @@ export default function HomeScreen() {
     setSkippingJobId(jobId);
     try {
       await SkoFyApi.jobs.skipDirect(jobId);
-      if (location) await refreshDashboard(location.coords.latitude, location.coords.longitude);
+      await refreshHere(true);
     } catch { /* transient — next focus refresh will pick up the real state */ }
     setSkippingJobId(null);
   };
@@ -617,8 +633,20 @@ export default function HomeScreen() {
   // each other, so they run concurrently (each with its own try/catch, so
   // one failing doesn't block or cancel the other) instead of the nearby-
   // providers call finishing before the active-jobs call even started.
-  const refreshDashboard = async (lat: number, lon: number) => {
+  // `lat`/`lon` only for the providers nearby: the active jobs and "book
+  // again" need no location, so they refresh even when it's off or unknown
+  // (they used to wait for a fix that, with location off, never came).
+  // A burst of calls for the same place (focus, a new fix, the poll landing
+  // together) runs once; `force` for a change the customer just made.
+  const lastRefreshRef = useRef({ key: '', at: 0 });
+  const refreshDashboard = async (lat?: number, lon?: number, force = false) => {
+    const key = lat == null || lon == null ? 'none' : `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    const now = Date.now();
+    if (!force && lastRefreshRef.current.key === key && now - lastRefreshRef.current.at < 3000) return;
+    lastRefreshRef.current = { key, at: now };
+
     const fetchNearbyProviders = async () => {
+      if (lat == null || lon == null) return;
       try {
         const providers = await SkoFyApi.dashboard.getNearbyProviders(lat, lon);
         const mapped = providers
@@ -677,10 +705,17 @@ export default function HomeScreen() {
     await Promise.all([fetchNearbyProviders(), fetchActiveJobs(), fetchRegularProviders()]);
   };
 
+  /** Refresh for wherever Home is now (the latest fix, or none). */
+  const refreshHere = (force = false) => {
+    const here = locationRef.current;
+    return refreshDashboard(here?.coords.latitude, here?.coords.longitude, force);
+  };
+
   const handleRefresh = async () => {
-    if (!location) return;
     setIsRefreshing(true);
-    await refreshDashboard(location.coords.latitude, location.coords.longitude);
+    // Pulling down with no location yet also tries to find it again.
+    if (!locationRef.current) void fetchLocationAndRefresh();
+    await refreshHere(true);
     setIsRefreshing(false);
   };
 
@@ -762,7 +797,12 @@ export default function HomeScreen() {
   // address text, Providers Near You card) can re-run the exact same flow
   // instead of duplicating it.
   const fetchLocationAndRefresh = async () => {
+    // A second tap while one is running would only race it.
+    if (detectingRef.current) return;
+    detectingRef.current = true;
+    setDetecting(true);
     let gotAnyLocation = false;
+    let shown: Location.LocationObject | null = null;
     try {
       setLocationUnavailable(false);
       // Small delay on first mount so the Android Activity window is fully
@@ -772,6 +812,7 @@ export default function HomeScreen() {
       const requested = await Location.requestForegroundPermissionsAsync();
       if (requested.status !== 'granted') {
         setLoading(false);
+        void refreshHere();     // jobs and "book again" need no location
         if (!requested.canAskAgain) {
           setShowLocationModal(true);
         }
@@ -786,6 +827,7 @@ export default function HomeScreen() {
       });
       if (cached) {
         gotAnyLocation = true;
+        shown = cached;
         setLocation(cached);
         fetchAddress(cached.coords.latitude, cached.coords.longitude);
         refreshDashboard(cached.coords.latitude, cached.coords.longitude);
@@ -805,11 +847,15 @@ export default function HomeScreen() {
         'Timed out getting current location',
       );
       gotAnyLocation = true;
+      // The fresh fix only matters if it moved: within 100 m of the one just
+      // shown, looking up the address and everything near it again would only
+      // refetch the same thing.
+      const moved = !shown || metresBetween(shown, userLocation) > 100;
       setLocation(userLocation);
-      fetchAddress(userLocation.coords.latitude, userLocation.coords.longitude);
-
-      // Provisioning real-time data sync
-      refreshDashboard(userLocation.coords.latitude, userLocation.coords.longitude);
+      if (moved) {
+        fetchAddress(userLocation.coords.latitude, userLocation.coords.longitude);
+        refreshDashboard(userLocation.coords.latitude, userLocation.coords.longitude);
+      }
 
       // Immediate street-level auto-zoom on load
       if (mapRef.current) {
@@ -827,7 +873,13 @@ export default function HomeScreen() {
       // we truly have nothing (no cached fix, no fresh fix, permission was
       // fine). Loading must still resolve instead of hanging either way.
       setLoading(false);
-      if (!gotAnyLocation) setLocationUnavailable(true);
+      if (!gotAnyLocation) {
+        setLocationUnavailable(true);
+        void refreshHere();
+      }
+    } finally {
+      detectingRef.current = false;
+      setDetecting(false);
     }
   };
 
@@ -938,14 +990,29 @@ export default function HomeScreen() {
     setIsLocationModalVisible(true);
   };
 
+  // iOS shows one popup at a time: one opened while another is still closing
+  // is dropped. There, the next popup opens once the first has gone (its
+  // onDismiss); Android opens it straight away.
+  const afterChooserRef = useRef<(() => void) | null>(null);
+  const afterPickerRef = useRef<(() => void) | null>(null);
+  const thenOnIos = (slot: { current: (() => void) | null }, next: () => void) => {
+    if (Platform.OS === 'ios') slot.current = next;
+    else next();
+  };
+  const runAfter = (slot: { current: (() => void) | null }) => {
+    const next = slot.current;
+    slot.current = null;
+    next?.();
+  };
+
   const handleBookChoiceStandard = () => {
     setBookChoiceModalVisible(false);
-    handlePostRequestTrigger();
+    thenOnIos(afterChooserRef, handlePostRequestTrigger);
   };
 
   const handleBookChoicePickupDrop = () => {
     setBookChoiceModalVisible(false);
-    handlePickupDropTrigger();
+    thenOnIos(afterChooserRef, handlePickupDropTrigger);
   };
 
   const handleLocateMe = () => {
@@ -963,8 +1030,13 @@ export default function HomeScreen() {
     setJobs(prev => prev.filter(j => j.id !== jobId));
   };
 
+  // One place per opening of the picker: a second quick tap (or a slow
+  // lookup finishing after another pick) used to push step 1 twice.
+  const placePickedRef = useRef(false);
+  const pickerScrollRef = useRef<ScrollView>(null);
   useEffect(() => {
     if (!isLocationModalVisible) return;
+    placePickedRef.current = false;
     setLocationSearchQuery('');
     setLocationSuggestions([]);
     setLocationSearching(false);
@@ -1039,18 +1111,20 @@ export default function HomeScreen() {
   };
 
   const confirmLocationSelection = (addr: string, lat?: number, lng?: number) => {
+    if (placePickedRef.current) return;
+    placePickedRef.current = true;
     setIsLocationModalVisible(false);
     setSelectedLocation(addr);
     if (postMode === 'voice') {
       setPendingVoiceLat(lat ?? null);
       setPendingVoiceLng(lng ?? null);
       setPendingVoiceAddress(addr);
-      setVoiceModalVisible(true);
+      thenOnIos(afterPickerRef, () => setVoiceModalVisible(true));
     } else if (postMode === 'quick') {
       setPendingQuickLat(lat ?? null);
       setPendingQuickLng(lng ?? null);
       setPendingQuickAddress(addr);
-      setQuickNeedModalVisible(true);
+      thenOnIos(afterPickerRef, () => setQuickNeedModalVisible(true));
     } else if (postMode === 'pickupdrop') {
       router.push({
         pathname: '/pickup-drop',
@@ -1726,8 +1800,9 @@ export default function HomeScreen() {
               <Navigation size={13} color="#FFCE48" fill="#FFCE48" />
             </View>
             <ThemedText style={styles.locationPillText} numberOfLines={1}>
-              {locationUnavailable ? 'Tap to set location' : address}
+              {detecting && !location ? 'Finding where you are…' : locationUnavailable ? 'Tap to set location' : address}
             </ThemedText>
+            {detecting && <ActivityIndicator size="small" color="#9CA3AF" />}
             <ChevronRight size={15} color="#6B7280" />
           </TouchableOpacity>
         </Reanimated.View>
@@ -1768,14 +1843,17 @@ export default function HomeScreen() {
         {locationUnavailable ? (
           <TouchableOpacity
             style={[styles.nearbyCard, { borderColor: 'rgba(239,68,68,0.2)', shadowColor: '#EF4444' }]}
-            onPress={() => { setLoading(true); fetchLocationAndRefresh(); }}
+            onPress={() => { void fetchLocationAndRefresh(); }}
+            disabled={detecting}
             activeOpacity={0.85}
           >
             <View style={styles.nearbyCardLeft}>
               <View style={[styles.nearbyCardDot, { backgroundColor: '#EF4444', shadowColor: '#EF4444' }]} />
               <View>
                 <ThemedText style={styles.nearbyCardTitle}>Providers Near You</ThemedText>
-                <ThemedText style={styles.nearbyCardSub}>Enable location to see providers near you</ThemedText>
+                <ThemedText style={styles.nearbyCardSub}>
+                  {detecting ? 'Finding where you are…' : 'Enable location to see providers near you'}
+                </ThemedText>
               </View>
             </View>
           </TouchableOpacity>
@@ -1926,7 +2004,7 @@ export default function HomeScreen() {
       {/* ── Book Now chooser — Standard Job vs Pickup & Drop, asked before
           location so Pickup & Drop gets its own dedicated flow instead of
           being a toggle inside the standard wizard ── */}
-      <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={bookChoiceModalVisible} transparent animationType="fade" onClose={() => setBookChoiceModalVisible(false)}>
+      <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={bookChoiceModalVisible} transparent animationType="fade" onClose={() => setBookChoiceModalVisible(false)} onDismiss={() => runAfter(afterChooserRef)}>
         <View style={styles.modalOverlay}>
           <Reanimated.View onStartShouldSetResponder={() => true} entering={FadeInUp} style={[styles.locationModalContent, { paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 40 : 24) + 12 }]}>
             <View style={styles.locationModalHeader}>
@@ -1964,7 +2042,7 @@ export default function HomeScreen() {
       </Popup>
 
       {/* ── Location Modal ── */}
-      <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={isLocationModalVisible} transparent animationType="fade" onClose={() => setIsLocationModalVisible(false)}>
+      <Popup closeOn="outside" statusBarTranslucent navigationBarTranslucent visible={isLocationModalVisible} transparent animationType="fade" onClose={() => setIsLocationModalVisible(false)} onDismiss={() => runAfter(afterPickerRef)}>
         <View style={styles.modalOverlay}>
           {/* The address search box added here needs the keyboard to not just
               bury this bottom sheet — this modal had no text input before,
@@ -1979,7 +2057,7 @@ export default function HomeScreen() {
                 addresses there are, can run taller than the screen once the
                 keyboard is up — scrollable so both stay reachable instead of
                 the list just overflowing past the sheet's bottom. */}
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 420 }}>
+            <ScrollView ref={pickerScrollRef} keyboardShouldPersistTaps="handled" style={{ maxHeight: 420 }}>
             <View style={styles.searchFieldWrap}>
               <View style={styles.searchFieldRow}>
                 <Search size={16} color={themeColors.textMuted} />
@@ -2007,15 +2085,41 @@ export default function HomeScreen() {
                 <PasteLocationLink onLink={setLocationSearchQuery} onError={setLocationSearchError} />
               )}
             </View>
-            <TouchableOpacity style={styles.locationOption} onPress={() => confirmLocationSelection(address, location?.coords.latitude, location?.coords.longitude)}>
+            {/* Only with a real fix: without one this used to send "Detecting
+                Location..." and no coordinates into the post, found out only
+                at the last step, where Post stayed greyed out. */}
+            {/* With location off, the place remembered from last time isn't
+                "current" — the header says so too ("Tap to set location"). */}
+            {(() => { const fix = locationUnavailable ? null : location; return (
+            <TouchableOpacity
+              style={[styles.locationOption, !fix && { opacity: 0.6 }]}
+              onPress={() => {
+                if (fix) {
+                  confirmLocationSelection(
+                    address === DETECTING ? 'Your current location' : address,
+                    fix.coords.latitude, fix.coords.longitude,
+                  );
+                } else {
+                  void fetchLocationAndRefresh();
+                }
+              }}
+              disabled={!fix && detecting}
+            >
               <View style={[styles.locationIconBox, { backgroundColor: '#E0F2FE' }]}>
-                <MapPin size={20} color="#0EA5E9" />
+                {!fix && detecting ? <ActivityIndicator size="small" color="#0EA5E9" /> : <MapPin size={20} color="#0EA5E9" />}
               </View>
               <View style={styles.locationInfo}>
                 <ThemedText style={styles.locationLabel}>Current Location</ThemedText>
-                <ThemedText style={styles.locationText} numberOfLines={2}>{address}</ThemedText>
+                <ThemedText style={styles.locationText} numberOfLines={2}>
+                  {fix
+                    ? (address === DETECTING ? 'Your current location' : address)
+                    : detecting
+                      ? 'Finding where you are…'
+                      : 'Not found — tap to try again, or search or pick a saved address'}
+                </ThemedText>
               </View>
             </TouchableOpacity>
+            ); })()}
             <View style={styles.modalDivider}>
               <View style={styles.dividerLine} />
               <ThemedText style={styles.dividerText}>SAVED ADDRESSES</ThemedText>
@@ -2031,12 +2135,21 @@ export default function HomeScreen() {
                   <TouchableOpacity key={item.id} style={styles.locationOption} onPress={async () => {
                     if (item.lat != null && item.lng != null) {
                       confirmLocationSelection(item.full_address, item.lat, item.lng);
-                    } else {
-                      try {
-                        const results = await Location.geocodeAsync(item.full_address);
-                        confirmLocationSelection(item.full_address, results[0]?.latitude, results[0]?.longitude);
-                      } catch { confirmLocationSelection(item.full_address); }
+                      return;
                     }
+                    // An older saved address with no pin: found on the map
+                    // first. Without a place, it can't be posted — say so here,
+                    // not at the last step.
+                    setLocationSearchError(null);
+                    try {
+                      const results = await Location.geocodeAsync(item.full_address);
+                      if (results[0]) {
+                        confirmLocationSelection(item.full_address, results[0].latitude, results[0].longitude);
+                        return;
+                      }
+                    } catch { /* told below */ }
+                    setLocationSearchError(`Couldn't find "${item.label || 'this address'}" on the map. Search for it above instead.`);
+                    pickerScrollRef.current?.scrollTo({ y: 0, animated: true });   // the message is up by the search box
                   }}>
                     <View style={[styles.locationIconBox, { backgroundColor: '#FEF3C7' }]}>
                       <IconComp size={20} color="#F59E0B" />
@@ -2099,8 +2212,7 @@ export default function HomeScreen() {
               style={styles.redetectPrimaryBtn}
               onPress={() => {
                 setShowViewLocationSheet(false);
-                setLoading(true);
-                fetchLocationAndRefresh();
+                void fetchLocationAndRefresh();
               }}
               activeOpacity={0.85}
             >
@@ -2155,7 +2267,7 @@ export default function HomeScreen() {
         address={pendingVoiceAddress}
         initialProfession={preselectedProfession || undefined}
         targetProvider={rebookProvider ?? undefined}
-        onJobPosted={() => { setVoiceModalVisible(false); setPreselectedProfession(''); setRebookProvider(null); if (location) refreshDashboard(location.coords.latitude, location.coords.longitude); }}
+        onJobPosted={() => { setVoiceModalVisible(false); setPreselectedProfession(''); setRebookProvider(null); void refreshHere(true); }}
         onFallbackToManual={() => {
           router.push({ pathname: '/post-requirement/step1', params: { selectedAddress: pendingVoiceAddress, lat: pendingVoiceLat?.toString() ?? '', lng: pendingVoiceLng?.toString() ?? '' } });
         }}
@@ -2189,7 +2301,7 @@ export default function HomeScreen() {
         onClose={() => setQuickNeedModalVisible(false)}
         onPosted={() => {
           setQuickNeedModalVisible(false);
-          if (location) refreshDashboard(location.coords.latitude, location.coords.longitude);
+          void refreshHere(true);
         }}
       />
 

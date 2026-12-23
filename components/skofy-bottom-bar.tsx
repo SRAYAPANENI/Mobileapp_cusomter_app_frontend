@@ -20,10 +20,32 @@ import { VoicePostModal } from '@/components/voice-post-modal';
 import { Fonts } from '@/constants/theme';
 import { useActiveJobs, useCustomerProfile } from '@/services/queries/customer';
 
+type TabName = 'home' | 'my-jobs' | 'profile';
+
+/**
+ * The bar's tabs behave as tabs, not as a stack. Home is the root and is
+ * gone *back* to, never pushed again: a second Home loaded everything from
+ * scratch (the skeleton, location, every request) and the stack grew with
+ * each tap. My Jobs and Profile take each other's place on top of Home.
+ */
+export function goToTab(from: SkoFyBottomBarProps['activeTab'], to: TabName, params?: Record<string, string>) {
+  if (to === 'home') {
+    router.dismissTo((params ? { pathname: '/(tabs)/home', params } : '/(tabs)/home') as any);
+    return;
+  }
+  if (from === to) return;
+  const path = to === 'my-jobs' ? '/my-jobs' : '/profile';
+  if (from === 'home') router.push(path);
+  else router.replace(path);
+}
+
 interface SkoFyBottomBarProps {
   activeTab: 'home' | 'my-jobs' | 'book' | 'profile';
   /** If provided, the Book tab calls this instead of navigating directly (lets home screen add location first) */
   onBookPress?: () => void;
+  /** A job was just posted from the bar's voice popup while on My Jobs:
+   * that screen stays as it is (no second copy), so it reloads its list. */
+  onJobPosted?: () => void;
 }
 
 // ── JioHotstar & Siri inspired luxury AI glow stops ───────────────────────────
@@ -49,7 +71,7 @@ export function useBottomBarClearance(): number {
   return barBottom(insets.bottom) + NAV_BAR_HEIGHT + 24;
 }
 
-export function SkoFyBottomBar({ activeTab, onBookPress }: SkoFyBottomBarProps) {
+export function SkoFyBottomBar({ activeTab, onBookPress, onJobPosted }: SkoFyBottomBarProps) {
   const insets = useSafeAreaInsets();
   // Shared with Home (one request between them).
   const profile: any = useCustomerProfile().data;
@@ -112,9 +134,9 @@ export function SkoFyBottomBar({ activeTab, onBookPress }: SkoFyBottomBarProps) 
     if (onBookPress) {
       onBookPress();
     } else {
-      router.push({ pathname: '/(tabs)/home', params: { triggerBookLocation: 'true' } });
+      goToTab(activeTab, 'home', { triggerBookLocation: 'true' });
     }
-  }, [onBookPress]);
+  }, [onBookPress, activeTab]);
 
   const navBarHeight = NAV_BAR_HEIGHT;
 
@@ -190,7 +212,7 @@ export function SkoFyBottomBar({ activeTab, onBookPress }: SkoFyBottomBarProps) 
           {/* 1. Home */}
           <TouchableOpacity
             style={styles.navTabItem}
-            onPress={() => activeTab !== 'home' && router.push('/(tabs)/home')}
+            onPress={() => activeTab !== 'home' && goToTab(activeTab, 'home')}
             activeOpacity={0.75}
           >
             {activeTab === 'home' ? (
@@ -209,7 +231,7 @@ export function SkoFyBottomBar({ activeTab, onBookPress }: SkoFyBottomBarProps) 
           {/* 2. My Jobs */}
           <TouchableOpacity
             style={styles.navTabItem}
-            onPress={() => activeTab !== 'my-jobs' && router.push('/my-jobs')}
+            onPress={() => goToTab(activeTab, 'my-jobs')}
             activeOpacity={0.75}
           >
             {activeTab === 'my-jobs' ? (
@@ -257,7 +279,7 @@ export function SkoFyBottomBar({ activeTab, onBookPress }: SkoFyBottomBarProps) 
           {/* 5. Profile */}
           <TouchableOpacity
             style={styles.navTabItem}
-            onPress={() => activeTab !== 'profile' && router.push('/profile')}
+            onPress={() => goToTab(activeTab, 'profile')}
             activeOpacity={0.75}
           >
             {activeTab === 'profile' ? (
@@ -293,7 +315,8 @@ export function SkoFyBottomBar({ activeTab, onBookPress }: SkoFyBottomBarProps) 
         onClose={() => setVoiceModalVisible(false)}
         onJobPosted={() => {
           setVoiceModalVisible(false);
-          router.push('/my-jobs');
+          if (activeTab === 'my-jobs') onJobPosted?.();
+          else goToTab(activeTab, 'my-jobs');
         }}
         onFallbackToManual={() => {
           setVoiceModalVisible(false);

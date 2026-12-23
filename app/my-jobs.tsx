@@ -493,7 +493,8 @@ export default function MyJobsScreen() {
                   // and opens the location-confirm modal straight into manual
                   // post mode, so "Post a Job" here actually posts a job in
                   // one hop instead of dead-ending in an alert.
-                  router.replace({ pathname: '/(tabs)/home', params: { triggerBookLocation: 'true' } });
+                  // Back to the Home already open, not a second one that loads everything again.
+                  router.dismissTo({ pathname: '/(tabs)/home', params: { triggerBookLocation: 'true' } } as any);
                 }}
                 buttonLabel="Post a Job"
               />
@@ -531,7 +532,7 @@ export default function MyJobsScreen() {
         />
       )}
       {/* ── Fixed Bottom Navigation Dock ── */}
-      <SkoFyBottomBar activeTab="my-jobs" />
+      <SkoFyBottomBar activeTab="my-jobs" onJobPosted={() => { void loadJobs(); }} />
 
       {appAlert.element}
     </ThemedView>

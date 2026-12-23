@@ -14,6 +14,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SkoFyApi } from '@/services/api';
 import { fromParts, hasPassed } from '@/services/schedule-slots';
 import { router } from 'expo-router';
+import { usePostStepBack } from '@/hooks/use-post-step-back';
 import {
   ArrowLeft,
   Briefcase,
@@ -62,6 +63,9 @@ export default function JobSummaryScreen() {
   // live Post button that could send the same job twice.
   const [posted, setPosted] = useState(false);
   const postedRef = useRef(false);
+  // Back is step 2 — or Home once it's posted (the form is done with); while
+  // posting, it waits.
+  const goBack = usePostStepBack('/post-requirement/step2', () => postedRef.current, () => isPosting);
   useEffect(() => () => { if (postedRef.current) resetData(); }, []);
 
   // Where (and so On-site vs Remote) is decided here, as the LAST thing
@@ -329,7 +333,7 @@ export default function JobSummaryScreen() {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={goBack}
           >
             <ArrowLeft size={24} color={themeColors.text} />
           </TouchableOpacity>
