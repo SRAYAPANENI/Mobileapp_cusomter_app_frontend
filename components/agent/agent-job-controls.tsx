@@ -47,7 +47,7 @@ export function AgentJobControls({ agent, defaultPatience, onChanged, onError }:
     <View style={s.wrap}>
       {agent.hands_off && <AgentJobLimit agent={agent} onChanged={onChanged} onError={onError} />}
       <View style={s.row}>
-        <ThemedText style={s.label}>Patience on this job</ThemedText>
+        <ThemedText style={s.label}>Patience for this job</ThemedText>
       </View>
       <View style={s.segment} accessibilityRole="radiogroup">
         {CHOICES.map((choice) => {
@@ -57,10 +57,10 @@ export function AgentJobControls({ agent, defaultPatience, onChanged, onError }:
             <TouchableOpacity key={key} style={[s.seg, on && s.segOn]} disabled={!!busy || agent.paused}
               onPress={() => !on && save(key, false, choice)}
               accessibilityRole="radio" accessibilityState={{ selected: on, disabled: agent.paused }}
-              accessibilityLabel={choice ? PATIENCE_LABEL[choice] : `Yours (${PATIENCE_LABEL[defaultPatience]})`}>
+              accessibilityLabel={choice ? PATIENCE_LABEL[choice] : `Default (${PATIENCE_LABEL[defaultPatience]})`}>
               {busy === key ? <ActivityIndicator size="small" color="#111827" />
                 : <ThemedText style={[s.segText, on && s.segTextOn, agent.paused && s.dim]} numberOfLines={1}>
-                    {choice ? PATIENCE_LABEL[choice] : 'Yours'}
+                    {choice ? PATIENCE_LABEL[choice] : 'Default'}
                   </ThemedText>}
             </TouchableOpacity>
           );

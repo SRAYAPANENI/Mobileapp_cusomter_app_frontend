@@ -93,11 +93,11 @@ export default function AgentScreen() {
 
   const mood: OrbMood = !settings?.enabled ? 'off' : picks || needs ? 'ready' : working ? 'working' : 'idle';
   const status = !settings?.enabled
-    ? 'Off. Turn it on and it watches your applicants for you.'
+    ? 'Off. Turn it on to have it review applicants for you.'
     : [working && `Working on ${working} job${working === 1 ? '' : 's'}`,
        picks && `${picks} pick${picks === 1 ? '' : 's'} ready`,
-       needs && `${needs} need${needs === 1 ? 's' : ''} you`].filter(Boolean).join(' · ')
-      || 'Ready. It starts the moment you post a job.';
+       needs && `${needs} need${needs === 1 ? 's' : ''} your attention`].filter(Boolean).join(' · ')
+      || 'Ready. It will start as soon as you post a job.';
 
   // Near the bottom: the finished jobs load their next page (AgentRecentHires).
   // Once per content height, so one scroll asks once.
@@ -131,7 +131,7 @@ export default function AgentScreen() {
     try {
       const kept = await SkoFyApi.agent.updateSettings({ ...settings, enabled: true });
       setSettings(kept);
-      appAlert.show('success', speak('Your agent is on'), "It's looking at your open jobs now. You'll get a notification when it has a pick.",
+      appAlert.show('success', speak('Your agent is on'), "It's now reviewing your open jobs. We'll notify you as soon as it has a recommendation.",
         undefined, 3500);
       load();
     } catch (err: any) {
@@ -149,7 +149,7 @@ export default function AgentScreen() {
     try {
       const kept = await SkoFyApi.agent.updateSettings({ ...settings, enabled: false });
       setSettings(kept);
-      appAlert.show('info', speak('Your agent is off'), "It won't suggest or book anyone. Turn it on again any time.",
+      appAlert.show('info', speak('Your agent is off'), "It will no longer suggest or book providers. You can turn it back on at any time.",
         undefined, 3500);
       load();
     } catch (err: any) {
@@ -181,7 +181,7 @@ export default function AgentScreen() {
         <View style={s.center}><ActivityIndicator size="large" color="#FFCE48" /></View>
       ) : failed && !settings ? (
         <View style={s.center}>
-          <ThemedText style={s.muted}>{speak("We couldn't load your agent. Check your connection.")}</ThemedText>
+          <ThemedText style={s.muted}>{speak("We couldn't load your agent. Please check your connection and try again.")}</ThemedText>
           <TouchableOpacity style={s.retry} onPress={() => { setLoading(true); load(); }}>
             <ThemedText style={s.retryText}>Try again</ThemedText>
           </TouchableOpacity>
@@ -216,7 +216,7 @@ export default function AgentScreen() {
               </TouchableOpacity>
             )}
             <View style={s.trust}>
-              <Trust icon={<Timer size={14} color="#FFCE48" />} text="Weighs each applicant" />
+              <Trust icon={<Timer size={14} color="#FFCE48" />} text="Reviews every applicant" />
               {handsOff > 0 && autonomy?.monthly_limit ? (
                 <>
                   <Trust icon={<Hand size={14} color="#FFCE48" />}
@@ -226,8 +226,8 @@ export default function AgentScreen() {
                 </>
               ) : (
                 <>
-                  <Trust icon={<Hand size={14} color="#FFCE48" />} text="You hire with one tap" />
-                  <Trust icon={<ShieldCheck size={14} color="#FFCE48" />} text="Never pays on its own" />
+                  <Trust icon={<Hand size={14} color="#FFCE48" />} text="You approve every hire" />
+                  <Trust icon={<ShieldCheck size={14} color="#FFCE48" />} text="Never pays without you" />
                 </>
               )}
             </View>
@@ -250,7 +250,7 @@ export default function AgentScreen() {
                 <AgentOrb size={48} mood="idle" />
                 <ThemedText style={s.emptyTitle}>No open jobs right now</ThemedText>
                 <ThemedText style={s.emptyText}>
-                  {speak("Post a job and your agent starts watching for applicants. You'll see each job here, live.")}
+                  {speak("When you post a job, your agent starts reviewing applicants. You can follow each job's progress here in real time.")}
                 </ThemedText>
               </Animated.View>
             ) : (
@@ -280,7 +280,7 @@ export default function AgentScreen() {
                   <BellRing size={18} color="#6B7280" />
                   <View style={{ flex: 1 }}>
                     <ThemedText style={s.liveTitle}>Live status in notifications</ThemedText>
-                    <ThemedText style={s.muted}>A quiet, always-current line per job. Picks still alert you.</ThemedText>
+                    <ThemedText style={s.muted}>A silent, live status line for each job. You’re still alerted when a recommendation is ready.</ThemedText>
                   </View>
                   <Switch value={live} onValueChange={(v) => { setLive(v); setLiveBoard(v).catch(() => {}); }}
                     trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"

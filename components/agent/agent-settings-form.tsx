@@ -75,10 +75,10 @@ export function useAgentDraft({ settings, openJobs, onSaved, onMessage }: DraftP
       } as AgentSettings);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onSaved(kept);
-      if (!kept.enabled) onMessage('info', speak('Your agent is off'), "It won't suggest anyone. Turn it on again any time.");
-      else if (!settings.enabled) onMessage('success', speak('Your agent is on'), "It's looking at your open jobs now. You'll get a notification when it has a pick.");
-      else if (openJobs > 0) onMessage('success', 'Saved', `Re-checking ${openJobs} open job${openJobs === 1 ? '' : 's'} with your new settings.`);
-      else onMessage('success', 'Saved', 'Your next jobs will use these settings.');
+      if (!kept.enabled) onMessage('info', speak('Your agent is off'), "It will no longer suggest providers. You can turn it back on at any time.");
+      else if (!settings.enabled) onMessage('success', speak('Your agent is on'), "It's now reviewing your open jobs. We'll notify you as soon as it has a recommendation.");
+      else if (openJobs > 0) onMessage('success', 'Saved', `Your ${openJobs} open job${openJobs === 1 ? ' is' : 's are'} being re-evaluated with the new settings.`);
+      else onMessage('success', 'Saved', 'These settings will apply to your future jobs.');
     } catch (err: any) {
       // A wish it can't act on (e.g. choosing by gender) comes back as the reason.
       if (err?.error_code === 'BAD_REQUEST') setRefusal(err.message);
@@ -142,7 +142,7 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot, ho
         <View style={s.switchRow}>
           <View style={{ flex: 1 }}>
             <ThemedText style={s.cardTitle}>Your hiring agent</ThemedText>
-            <ThemedText style={s.muted}>Weighs applicants as they arrive and finds the right one for each job.</ThemedText>
+            <ThemedText style={s.muted}>Reviews applicants as they arrive and identifies the best fit for each job.</ThemedText>
           </View>
           <Switch value={draft.enabled} onValueChange={(v) => set({ enabled: v })} disabled={saving}
             trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Your hiring agent" />
@@ -155,17 +155,17 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot, ho
           <View style={s.card} accessibilityRole="radiogroup">
             <MainChoice on={draft.default_mode === 'SUGGEST'} disabled={saving} onPress={() => chooseMain('SUGGEST')}
               icon={<Hand size={18} color="#111827" />} title="Suggest"
-              text="It picks the best applicant and tells you why. You tap Hire." />
+              text="Recommends the best applicant and explains why. You confirm by tapping Hire." />
             <MainChoice on={draft.default_mode === 'HIRE'} disabled={saving} onPress={() => chooseMain('HIRE')} divider
               icon={<Zap size={18} color="#111827" />} title="Book for me"
-              text="It hires the best applicant and pays from your saved card — never past your limits. You can undo it." />
+              text="Hires the best applicant and pays with your saved card, always within your limits. You can undo a booking within your undo window." />
           </View>
-          <ThemedText style={s.hint}>For every kind of job. You can set some differently at the bottom.</ThemedText>
+          <ThemedText style={s.hint}>Applies to all job types. You can set exceptions for specific job types below.</ThemedText>
           {booksAnywhere(draft) ? limitsSlot : homeSlot}
         </>
       )}
       {draft.enabled && !handsOffAvailable && (
-        <ThemedText style={s.hint}>It suggests whom to hire. It never hires or pays without your tap.</ThemedText>
+        <ThemedText style={s.hint}>It recommends whom to hire, but never hires or pays without your approval.</ThemedText>
       )}
 
       {/* Off: nothing below does anything, so it isn't shown — what was set is
@@ -193,17 +193,17 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot, ho
         <View style={s.card}>
           <TextInput style={[s.input, refusal && s.inputError]} multiline value={draft.wishes ?? ''}
             onChangeText={(t) => set({ wishes: t })} maxLength={MAX_WISHES} editable={!saving}
-            placeholder="e.g. Speed matters more than price. I like people who explain what they're doing."
+            placeholder="e.g. Speed matters more to me than price. I prefer providers who explain their work."
             placeholderTextColor="#9CA3AF" textAlignVertical="top" accessibilityLabel="What matters to you" />
           <View style={s.between}>
             <ThemedText style={[s.hint, refusal && s.error]} numberOfLines={3}>
-              {refusal ?? 'About the work, timing, price or how they communicate.'}
+              {refusal ?? 'Describe what matters most: quality, timing, price or communication.'}
             </ThemedText>
             <ThemedText style={[s.hint, s.counter]} numberOfLines={1}>{(draft.wishes ?? '').length}/{MAX_WISHES}</ThemedText>
           </View>
         </View>
 
-        <ThemedText style={s.section}>Lowest rating to suggest</ThemedText>
+        <ThemedText style={s.section}>Minimum provider rating</ThemedText>
         <View style={s.chips}>
           {RATINGS.map((r) => {
             const on = draft.min_rating === r.value;
@@ -224,9 +224,9 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot, ho
           <TouchableOpacity style={s.switchRow} onPress={() => setShowKinds((v) => !v)} accessibilityRole="button"
             accessibilityState={{ expanded: showKinds }}>
             <View style={{ flex: 1 }}>
-              <ThemedText style={s.cardTitle}>Different for some kinds of job</ThemedText>
+              <ThemedText style={s.cardTitle}>Settings by job type</ThemedText>
               <ThemedText style={s.muted}>
-                {different ? `${different} set differently` : 'All follow your choice above'}
+                {different ? `${different} with custom settings` : 'All job types use your main setting'}
               </ThemedText>
             </View>
             {showKinds ? <ChevronUp size={18} color="#6B7280" /> : <ChevronDown size={18} color="#6B7280" />}
@@ -235,8 +235,8 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot, ho
             <>
               <ThemedText style={[s.hint, s.kindsHint]}>
                 {professions.length
-                  ? 'The kinds of job you’ve posted. Any other kind follows your choice above. Off: you choose yourself.'
-                  : 'Every kind of job follows your choice above. Add one to set it differently. Off: you choose yourself.'}
+                  ? 'Job types you have posted. Any other job type uses your main setting. Choose Off to handle hiring yourself.'
+                  : 'All job types use your main setting. Add a job type to customize it. Choose Off to handle hiring yourself.'}
               </ThemedText>
               {professions.map((name) => {
                 const mode = modeOf(name);
@@ -245,7 +245,7 @@ export function AgentSettingsForm({ d, handsOffAvailable = false, limitsSlot, ho
                   <View key={name} style={[s.modeRow, s.divider]}>
                     <View style={s.kindHead}>
                       <ThemedText style={s.profession} numberOfLines={1}>{name}</ThemedText>
-                      {own && <ThemedText style={s.differs}>Different</ThemedText>}
+                      {own && <ThemedText style={s.differs}>Custom</ThemedText>}
                     </View>
                     <View style={s.segment} accessibilityRole="radiogroup" accessibilityLabel={`The agent for ${name}`}>
                       {modes.map((m) => {
@@ -307,9 +307,9 @@ function AddKind({ shown, disabled, onAdd }: { shown: string[]; disabled?: boole
   if (!open) {
     return (
       <TouchableOpacity style={[s.addKind, s.divider]} onPress={() => setOpen(true)} disabled={disabled}
-        accessibilityRole="button" accessibilityLabel="Add another kind of job">
+        accessibilityRole="button" accessibilityLabel="Add a job type">
         <Plus size={16} color="#111827" />
-        <ThemedText style={s.addKindText}>Add another kind of job</ThemedText>
+        <ThemedText style={s.addKindText}>Add a job type</ThemedText>
       </TouchableOpacity>
     );
   }
@@ -334,13 +334,13 @@ function AddKind({ shown, disabled, onAdd }: { shown: string[]; disabled?: boole
       </View>
       {failed ? (
         <TouchableOpacity onPress={() => { setFailed(false); setAll(null); }} style={s.searchNote}>
-          <ThemedText style={s.muted}>Couldn’t load the kinds of job. Tap to try again.</ThemedText>
+          <ThemedText style={s.muted}>Couldn’t load job types. Tap to try again.</ThemedText>
         </TouchableOpacity>
       ) : !all ? (
         <ActivityIndicator color="#6B7280" style={s.searchNote} />
       ) : matches.length === 0 ? (
         <ThemedText style={[s.muted, s.searchNote]}>
-          {query.trim() ? 'No kind of job matches that.' : 'Every kind of job is already listed.'}
+          {query.trim() ? 'No matching job types.' : 'All job types are already listed.'}
         </ThemedText>
       ) : (
         matches.map((name) => (
@@ -393,7 +393,7 @@ export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
         try { await a.save(); } catch { return; }      // the reason shows under its section
         if (!d.dirty) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          d.notify('success', 'Saved', speak('Your agent\u2019s limits are updated.'));
+          d.notify('success', 'Saved', speak('Your agent\u2019s spending limits have been updated.'));
         }
       }
       if (d.dirty) await d.save();
@@ -407,13 +407,13 @@ export function AgentSaveBar({ d, a }: { d: AgentDraft; a?: AutonomyDraft }) {
         <RefreshCw size={16} color="#FFCE48" />
         <ThemedText style={s.saveText} numberOfLines={3}>
           {d.dirty && draft.enabled && openJobs > 0
-            ? `Saving re-checks ${openJobs} open job${openJobs === 1 ? '' : 's'}. A pick made before stays until it's confirmed or replaced.`
-            : 'Your changes aren\u2019t saved yet.'}
+            ? `Saving will re-evaluate ${openJobs} open job${openJobs === 1 ? '' : 's'}. Existing recommendations remain until they are confirmed or replaced.`
+            : 'You have unsaved changes.'}
         </ThemedText>
       </View>
       <View style={s.saveActions}>
         <TouchableOpacity style={s.discard} onPress={undoAll} disabled={saving} accessibilityRole="button">
-          <ThemedText style={s.discardText}>Undo</ThemedText>
+          <ThemedText style={s.discardText}>Discard</ThemedText>
         </TouchableOpacity>
         <TouchableOpacity style={s.save} onPress={needsReview ? () => { if (a?.check()) setReviewing(true); } : saveAll}
           disabled={saving}

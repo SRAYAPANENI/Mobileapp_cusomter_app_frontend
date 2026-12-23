@@ -38,7 +38,7 @@ export function AgentQuietHours({ disabled, reloadKey }: { disabled?: boolean; r
       setQuiet(await SkoFyApi.agent.setQuietHours({ quiet_from: p.from, quiet_to: p.to, timezone: zone() }));
     } catch (err: any) {
       setQuiet(before);
-      setError(err?.message ?? 'Not saved — please try again.');
+      setError(err?.message ?? 'Could not save. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -53,7 +53,7 @@ export function AgentQuietHours({ disabled, reloadKey }: { disabled?: boolean; r
         <View style={{ flex: 1 }}>
           <ThemedText style={s.title}>Quiet hours</ThemedText>
           <ThemedText style={s.muted}>
-            Picks and updates wait, then come as one summary — a hire made overnight can still be undone once you see it. A provider waiting on you at a job still reaches you.
+            Recommendations and updates are held and delivered as one summary. A hire made overnight can still be undone when you see it. Providers waiting for you at a job can still reach you.
           </ThemedText>
         </View>
       </View>

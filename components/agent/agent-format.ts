@@ -42,9 +42,9 @@ export const PATIENCE_LABEL: Record<AgentPatience, string> = {
 };
 
 export const PATIENCE_DETAIL: Record<AgentPatience, string> = {
-  FAST: 'Picks quickly. Good for urgent jobs.',
-  BALANCED: 'Waits a little for better people, then picks.',
-  BEST: 'Waits longest for the strongest applicant.',
+  FAST: 'Decides quickly. Best for urgent jobs.',
+  BALANCED: 'Waits briefly for stronger applicants, then decides.',
+  BEST: 'Takes the most time to find the strongest applicant.',
 };
 
 /** "4:30 PM", or "Tue 4:30 PM" when it isn't today — the phone's own clock. */

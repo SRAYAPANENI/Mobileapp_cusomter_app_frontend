@@ -51,7 +51,7 @@ export function AgentBudgetHint({ guide, perJob, onUse, disabled }: Props & { gu
           <ThemedText style={s.title}>What jobs cost near you</ThemedText>
         </View>
         <ThemedText style={s.muted}>
-          {speak('Not enough jobs near you yet to suggest an amount. Your agent still asks you about anything over your limit.')}
+          {speak('There isn’t enough local job data yet to suggest an amount. Your agent will still ask you before going over your limit.')}
         </ThemedText>
       </View>
     );
@@ -72,7 +72,7 @@ export function AgentBudgetHint({ guide, perJob, onUse, disabled }: Props & { gu
             <ThemedText style={s.profession} numberOfLines={1}>{r.profession}</ThemedText>
             <ThemedText style={s.range}>
               {rangeOf(r.low, r.high)}
-              <ThemedText style={s.unit}>{r.basis === 'HOURLY' ? ' an hour' : ' a job'}</ThemedText>
+              <ThemedText style={s.unit}>{r.basis === 'HOURLY' ? ' per hour' : ' per job'}</ThemedText>
             </ThemedText>
           </View>
         </React.Fragment>
@@ -80,7 +80,7 @@ export function AgentBudgetHint({ guide, perJob, onUse, disabled }: Props & { gu
       {suggested != null && (covers ? (
         <View style={s.okRow}>
           <CheckCircle2 size={14} color="#059669" />
-          <ThemedText style={s.ok}>Your limit covers most jobs here.</ThemedText>
+          <ThemedText style={s.ok}>Your limit covers most jobs in your area.</ThemedText>
         </View>
       ) : (
         <View style={s.suggest}>
@@ -95,7 +95,7 @@ export function AgentBudgetHint({ guide, perJob, onUse, disabled }: Props & { gu
         </View>
       ))}
       {rows.some((r) => r.basis === 'HOURLY') && (
-        <ThemedText style={s.foot}>Hourly figures are what providers nearby charge; a job’s total depends on its hours.</ThemedText>
+        <ThemedText style={s.foot}>Hourly rates reflect what nearby providers charge; the total depends on the hours worked.</ThemedText>
       )}
     </View>
   );

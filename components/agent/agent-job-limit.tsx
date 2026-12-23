@@ -60,18 +60,18 @@ export function AgentJobLimit({ agent, onChanged, onError }: Props) {
   };
 
   const usual = info?.usual_low && info?.usual_high
-    ? `Jobs like this usually cost ${money(info.usual_low)}–${money(info.usual_high)} nearby.`
+    ? `Similar jobs nearby typically cost ${money(info.usual_low)}–${money(info.usual_high)}.`
     : null;
 
   return (
     <View style={s.wrap}>
       <View style={s.head}>
         <Wallet size={16} color="#111827" />
-        <ThemedText style={s.label}>Book up to</ThemedText>
+        <ThemedText style={s.label}>Booking limit</ThemedText>
         <ThemedText style={s.amount}>{effective != null ? money(effective) : 'No limit set'}</ThemedText>
       </View>
       <ThemedText style={s.hint}>
-        {own != null ? 'Set for this job.' : fallback != null ? 'Your usual limit per job.' : 'Set one so it can book this job for you.'}
+        {own != null ? 'Set for this job only.' : fallback != null ? 'Your default per-job limit.' : 'Set a limit so it can book this job for you.'}
         {usual ? ` ${usual}` : ''}
       </ThemedText>
 
@@ -82,7 +82,7 @@ export function AgentJobLimit({ agent, onChanged, onError }: Props) {
           <View style={{ flex: 1 }}>
             <ThemedText style={s.suggestTitle}>Use {money(suggested)}</ThemedText>
             <ThemedText style={s.suggestText}>
-              {info?.source === 'NEARBY' ? 'Covers the usual price here, with room for fees.' : 'Your usual limit per job.'}
+              {info?.source === 'NEARBY' ? 'Covers the typical local price, with room for fees.' : 'Your default per-job limit.'}
             </ThemedText>
           </View>
           {busy ? <ActivityIndicator size="small" color="#92400E" /> : null}
@@ -103,7 +103,7 @@ export function AgentJobLimit({ agent, onChanged, onError }: Props) {
       </View>
       {text.trim() !== '' && !valid && (
         <ThemedText style={s.error}>
-          {monthly != null && typed > monthly ? `Up to your ${money(monthly)} a month.` : `Between $1 and $${MAX_LIMIT.toLocaleString()}.`}
+          {monthly != null && typed > monthly ? `Cannot exceed your monthly limit of ${money(monthly)}.` : `Enter an amount between $1 and $${MAX_LIMIT.toLocaleString()}.`}
         </ThemedText>
       )}
       {own != null && fallback != null && (

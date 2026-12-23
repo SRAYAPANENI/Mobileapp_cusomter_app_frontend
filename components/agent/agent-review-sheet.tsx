@@ -35,7 +35,7 @@ function booksWhat(mainMode: AgentProfessionMode, byProfession: Record<string, A
   const set = Object.entries(byProfession);
   if (mainMode === 'HIRE') {
     const not = set.filter(([, m]) => m !== 'HIRE').map(([p]) => p);
-    return not.length ? `Every kind of job, except ${not.join(', ')}` : 'Every kind of job';
+    return not.length ? `All job types except ${not.join(', ')}` : 'All job types';
   }
   const only = set.filter(([, m]) => m === 'HIRE').map(([p]) => p);
   return only.join(', ');
@@ -48,10 +48,10 @@ export function AgentReviewSheet({ visible, mainMode, byProfession, a, onConfirm
   if (!autonomy || !draft) return null;
   const perJob = amountOf(draft.perJob);
   const monthly = amountOf(draft.monthly);
-  const undo = draft.undo > 0 ? `${draft.undo} minutes — free, everything refunded` : 'Off';
+  const undo = draft.undo > 0 ? `${draft.undo} minutes, with a full refund` : 'Off';
   const someone = draft.contactName.trim()
-    ? `${draft.contactName.trim()}${autonomy.contact_agreed && draft.contactPhone === autonomy.contact_phone ? '' : ' (waiting for their YES)'}`
-    : 'Nobody set';
+    ? `${draft.contactName.trim()}${autonomy.contact_agreed && draft.contactPhone === autonomy.contact_phone ? '' : ' (awaiting their reply)'}`
+    : 'Not set';
 
   return (
     <Popup closeOn="back" visible={visible} transparent animationType="fade" onClose={onClose}>
@@ -60,32 +60,32 @@ export function AgentReviewSheet({ visible, mainMode, byProfession, a, onConfirm
           <View style={s.head}>
             <View style={s.icon}><ClipboardCheck size={20} color="#111827" /></View>
             <View style={{ flex: 1 }}>
-              <ThemedText style={s.title}>Review Book for me</ThemedText>
-              <ThemedText style={s.muted}>{speak('What your agent will do on its own. Nothing starts until you save.')}</ThemedText>
+              <ThemedText style={s.title}>Review Book for me settings</ThemedText>
+              <ThemedText style={s.muted}>{speak('Here is what your agent will do on your behalf. Nothing takes effect until you save.')}</ThemedText>
             </View>
           </View>
           <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 2 }}>
-            <Row label="Books for you" value={booksWhat(mainMode, byProfession)} />
-            <Row label="Up to, per job" value={perJob != null ? money(perJob) : 'Not set'}
+            <Row label="Books jobs for" value={booksWhat(mainMode, byProfession)} />
+            <Row label="Limit per job" value={perJob != null ? money(perJob) : 'Not set'}
               tag={suggested?.perJob ? 'Suggested' : undefined} warn={perJob == null} />
-            <Row label="Up to, a month" value={monthly != null ? money(monthly) : 'Not set — until it is, it only suggests'}
+            <Row label="Limit per month" value={monthly != null ? money(monthly) : 'Not set. Until it is, it will only make suggestions'}
               tag={suggested?.monthly ? 'Suggested' : undefined} warn={monthly == null} />
             <Row label="Pays with" warn={!autonomy.has_card}
-              value={autonomy.has_card ? 'Your default saved card' : 'No card yet — it asks you to pay until you add one'}
+              value={autonomy.has_card ? 'Your default saved card' : 'No card saved. You’ll be asked to pay until you add one'}
               action={autonomy.has_card ? undefined : { text: 'Add a card', onPress: () => { onClose(); router.push('/payment-methods' as any); } }} />
-            <Row label="Undo after it hires" value={undo} />
-            <Row label="Accepts quotes" value={draft.quotes ? 'Yes, within your limits' : 'No — it asks you'} />
-            <Row label="Approves added work" value={draft.extra ? 'Yes, within your limits' : 'No — it asks you'} />
-            <Row label="Replies to your provider" value={draft.answer ? 'Yes, marked as AI' : 'No'} />
-            <Row label="Someone at home" value={someone} last />
+            <Row label="Undo window" value={undo} />
+            <Row label="Accepts quotes" value={draft.quotes ? 'Yes, within your limits' : 'No, it asks you first'} />
+            <Row label="Approves added work" value={draft.extra ? 'Yes, within your limits' : 'No, it asks you first'} />
+            <Row label="Replies to your provider" value={draft.answer ? 'Yes, labeled as AI' : 'No'} />
+            <Row label="Trusted contact" value={someone} last />
           </ScrollView>
-          <ThemedText style={s.note}>Over a limit, it always asks you first. You can change any of this later.</ThemedText>
+          <ThemedText style={s.note}>Anything over a limit always needs your approval. You can change these settings at any time.</ThemedText>
           <View style={[s.actions, fit.row]}>
             <TouchableOpacity style={[s.secondary, fit.button]} onPress={onClose} accessibilityRole="button">
-              <ThemedText onTextLayout={fit.onLabelLayout} style={s.secondaryText}>Change something</ThemedText>
+              <ThemedText onTextLayout={fit.onLabelLayout} style={s.secondaryText}>Make changes</ThemedText>
             </TouchableOpacity>
             <TouchableOpacity style={[s.primary, fit.button]} onPress={onConfirm} accessibilityRole="button">
-              <ThemedText onTextLayout={fit.onLabelLayout} style={s.primaryText}>Looks good, save</ThemedText>
+              <ThemedText onTextLayout={fit.onLabelLayout} style={s.primaryText}>Confirm and save</ThemedText>
             </TouchableOpacity>
           </View>
         </PopupCard>

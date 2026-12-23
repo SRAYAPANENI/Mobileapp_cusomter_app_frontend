@@ -57,12 +57,12 @@ const amount = (text: string): number | null => {
 function problemWith(d: Draft, saved: AgentAutonomy): string | null {
   const perJob = amount(d.perJob);
   const monthly = amount(d.monthly);
-  if ((d.perJob.trim() && perJob == null) || (d.monthly.trim() && monthly == null)) return 'Enter the limits in dollars.';
-  if ((perJob ?? 0) > MAX_LIMIT || (monthly ?? 0) > MAX_LIMIT) return `Limits go up to $${MAX_LIMIT.toLocaleString()}.`;
-  if (perJob != null && monthly != null && perJob > monthly) return "The limit per job can't be more than the limit a month.";
-  if (d.notes.length > MAX_NOTES) return `Keep your notes under ${MAX_NOTES} characters.`;
+  if ((d.perJob.trim() && perJob == null) || (d.monthly.trim() && monthly == null)) return 'Enter each limit as a dollar amount.';
+  if ((perJob ?? 0) > MAX_LIMIT || (monthly ?? 0) > MAX_LIMIT) return `Limits cannot exceed $${MAX_LIMIT.toLocaleString()}.`;
+  if (perJob != null && monthly != null && perJob > monthly) return 'The per-job limit cannot exceed the monthly limit.';
+  if (d.notes.length > MAX_NOTES) return `Notes must be ${MAX_NOTES.toLocaleString()} characters or fewer.`;
   if (d.textCodes && !(d.contactPhone && d.contactPhone === saved.contact_phone && saved.contact_agreed)) {
-    return 'They need to reply YES to our text first.';
+    return 'Your contact must reply YES to our text first.';
   }
   return null;
 }
@@ -155,7 +155,7 @@ export function useAutonomyDraft(autonomy: AgentAutonomy | null) {
       setAutonomy(kept);
       return kept;
     } catch (err: any) {
-      setError(err?.message ?? 'Not saved — please try again.');
+      setError(err?.message ?? 'Could not save. Please try again.');
       throw err;
     }
   };
@@ -211,14 +211,14 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
 
   return (
     <View style={s.wrap}>
-      <ThemedText style={s.section}>Your limits for Book for me</ThemedText>
+      <ThemedText style={s.section}>Book for me limits</ThemedText>
       <View style={s.card}>
         <View style={s.head}>
           <Wallet size={18} color="#111827" />
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title}>Spending limits</ThemedText>
             <ThemedText style={s.muted}>
-              It pays from your saved card, never past these. Each job can have its own limit too — it suggests one from what the job costs nearby. Over a limit, it asks you.
+              Payments are made from your saved card and never exceed these limits. Each job can also have its own limit, suggested from local prices. Anything above a limit needs your approval.
             </ThemedText>
           </View>
         </View>
@@ -227,15 +227,15 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
             <Sparkles size={14} color="#1D4ED8" />
             <ThemedText style={s.suggestedText}>
               {suggested.source === 'NEARBY'
-                ? 'Filled in for you from what jobs cost near you.'
-                : 'Starter limits — there aren’t enough jobs near you yet to suggest from.'}
-              {' '}Change them if you like; you’ll review everything before it’s saved.
+                ? 'Suggested from typical job prices in your area.'
+                : 'Starter limits. There isn’t enough local job data yet to suggest amounts.'}
+              {' '}Adjust them as needed; you’ll review everything before it’s saved.
             </ThemedText>
           </View>
         )}
         <View style={s.limits}>
-          <LimitField label="Usual per job" value={draft.perJob} onChange={(t) => set({ perJob: t })} disabled={disabled} />
-          <LimitField label="A month" value={draft.monthly} onChange={(t) => set({ monthly: t })} disabled={disabled} />
+          <LimitField label="Per job" value={draft.perJob} onChange={(t) => set({ perJob: t })} disabled={disabled} />
+          <LimitField label="Per month" value={draft.monthly} onChange={(t) => set({ monthly: t })} disabled={disabled} />
         </View>
         <AgentBudgetHint guide={guide} perJob={draft.perJob} onUse={(v) => set({ perJob: v })} disabled={disabled} />
         {monthly != null && (
@@ -244,13 +244,13 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
             <ThemedText style={s.hint}>{money(spent)} of {money(monthly)} used this month</ThemedText>
           </View>
         )}
-        {limitsMissing && <ThemedText style={s.warn}>Set a monthly limit — until then it only suggests.</ThemedText>}
+        {limitsMissing && <ThemedText style={s.warn}>Set a monthly limit. Until then, it will only make suggestions.</ThemedText>}
         {!autonomy.has_card && (
           <TouchableOpacity style={s.note} onPress={() => router.push('/payment-methods' as any)}
             accessibilityRole="button" accessibilityLabel="Add a card">
             <CreditCard size={15} color="#92400E" />
             <ThemedText style={s.noteText}>
-              No card it can pay with yet — until there is one, it asks you to pay.{' '}
+              No saved card yet. Until you add one, you’ll be asked to pay for each booking.{' '}
               <ThemedText style={s.noteLink}>
                 Add a card
               </ThemedText>
@@ -263,8 +263,8 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
         <View style={s.head}>
           <Undo2 size={18} color="#111827" />
           <View style={{ flex: 1 }}>
-            <ThemedText style={s.title}>Undo after it hires</ThemedText>
-            <ThemedText style={s.muted}>Free, with everything refunded, until the provider sets off.</ThemedText>
+            <ThemedText style={s.title}>Undo window after hiring</ThemedText>
+            <ThemedText style={s.muted}>How long you have to cancel a hire at no charge, with a full refund. It closes early once the provider sets off.</ThemedText>
           </View>
         </View>
         <View style={s.chips}>
@@ -287,7 +287,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title}>Accept quotes for me</ThemedText>
             <ThemedText style={s.muted}>
-              It checks each quote against the job first. Anything odd, or over your limit, comes to you.
+              Each quote is checked against the job first. Anything unusual, or over your limit, is sent to you for approval.
             </ThemedText>
           </View>
           <Switch value={draft.quotes} onValueChange={(v) => set({ quotes: v })} disabled={disabled}
@@ -299,7 +299,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title}>Approve added work for me</ThemedText>
             <ThemedText style={s.muted}>
-              When your provider finds more to fix mid-job, it checks the work fits the job and the price is fair, then pays within your limits. Tips are always yours.
+              If your provider finds additional work during the job, it confirms the work is relevant and fairly priced, then pays within your limits. Tipping is always left to you.
             </ThemedText>
           </View>
           <Switch value={draft.extra} onValueChange={(v) => set({ extra: v })} disabled={disabled}
@@ -313,7 +313,7 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
           <View style={{ flex: 1 }}>
             <ThemedText style={s.title}>Reply to my provider for me</ThemedText>
             <ThemedText style={s.muted}>
-              {speak("If you don't reply within a minute, your agent answers from the job and your notes, thanks them when they're running late and tells you, and passes on anything only you can answer. Always marked as your agent (AI). It never agrees to changes, prices or new times.")}
+              {speak("If you don't reply within a minute, your agent responds using the job details and your notes. It acknowledges delays and lets you know, and forwards anything only you can answer. Every reply is labeled as your agent (AI). It never agrees to changes in scope, price or schedule.")}
             </ThemedText>
           </View>
           <Switch value={draft.answer} onValueChange={(v) => set({ answer: v })} disabled={disabled}
@@ -322,10 +322,10 @@ export function AgentAutonomyForm({ a, handsOff, disabled }: { a: AutonomyDraft;
         <TextInput
           style={s.notes} value={draft.notes} onChangeText={(t) => set({ notes: t })} editable={!disabled}
           multiline maxLength={MAX_NOTES} textAlignVertical="top" placeholderTextColor="#9CA3AF"
-          placeholder={'Optional notes for providers — e.g. Park in the driveway. Side gate is open. The dog is friendly. Apartment 4B, second floor.'}
+          placeholder={'Optional notes for providers, e.g. Please park in the driveway. The side gate is open. The dog is friendly. Apartment 4B, second floor.'}
           accessibilityLabel="Notes for providers" />
         <ThemedText style={s.hint}>
-          Shared with providers you hire. Leave out phone numbers and emails — they reach you in the app.
+          Shared only with providers you hire. Please don’t include phone numbers or email addresses; providers contact you through the app.
         </ThemedText>
       </View>
 

@@ -75,9 +75,9 @@ export function AgentRecommended({ settings, autonomy, disabled, onSaved, onAuto
 
   const problem = !rec ? null
     : rec.mode !== 'HIRE' ? null
-      : rec.monthly == null ? 'Set a limit a month — without one it only suggests.'
-        : (rec.perJob ?? 0) > MAX_LIMIT || rec.monthly > MAX_LIMIT ? `Limits go up to $${MAX_LIMIT.toLocaleString()}.`
-          : rec.perJob != null && rec.perJob > rec.monthly ? "The limit per job can't be more than the limit a month." : null;
+      : rec.monthly == null ? 'Set a monthly limit. Without one, it will only make suggestions.'
+        : (rec.perJob ?? 0) > MAX_LIMIT || rec.monthly > MAX_LIMIT ? `Limits cannot exceed $${MAX_LIMIT.toLocaleString()}.`
+          : rec.perJob != null && rec.perJob > rec.monthly ? 'The per-job limit cannot exceed the monthly limit.' : null;
 
   const save = async () => {
     if (!rec || !autonomy && rec.mode === 'HIRE') return;
@@ -103,7 +103,7 @@ export function AgentRecommended({ settings, autonomy, disabled, onSaved, onAuto
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onSaved(kept);
       setRec(null);
-      onMessage('success', 'Recommended settings saved', 'Change any of them below whenever you like.');
+      onMessage('success', 'Recommended settings saved', 'You can adjust any of them below at any time.');
     } catch (err: any) {
       onMessage('error', 'Not saved', err?.message ?? 'Please try again.');
     } finally {
@@ -112,7 +112,7 @@ export function AgentRecommended({ settings, autonomy, disabled, onSaved, onAuto
   };
 
   const set = (patch: Partial<Rec>) => setRec((r) => (r ? { ...r, ...patch } : r));
-  const fromWhere = start?.source === 'NEARBY' ? 'Filled in from what jobs cost near you' : 'Starter amount — few jobs near you yet';
+  const fromWhere = start?.source === 'NEARBY' ? 'Based on local job prices' : 'Starter amount, as local data is still limited';
 
   return (
     <>
@@ -121,8 +121,8 @@ export function AgentRecommended({ settings, autonomy, disabled, onSaved, onAuto
         <View style={{ flex: 1 }}>
           <ThemedText style={s.cardTitle}>Use recommended settings</ThemedText>
           <ThemedText style={s.muted}>
-            {canBook ? 'Everything set up for you — Book for me and its limits included. Review it, change anything, save.'
-              : 'Everything set up for you. Review it, change anything, save.'}
+            {canBook ? 'A complete set-up, including Book for me and its limits. Review, adjust and save.'
+              : 'A complete set-up prepared for you. Review, adjust and save.'}
           </ThemedText>
         </View>
       </TouchableOpacity>
@@ -135,45 +135,45 @@ export function AgentRecommended({ settings, autonomy, disabled, onSaved, onAuto
                 <View style={s.icon}><Wand2 size={20} color="#111827" /></View>
                 <View style={{ flex: 1 }}>
                   <ThemedText style={s.title}>Recommended set-up</ThemedText>
-                  <ThemedText style={s.muted}>{speak('How most people set up their agent. Change anything here — nothing is saved or spent until you save.')}</ThemedText>
+                  <ThemedText style={s.muted}>{speak('The set-up most customers choose for your agent. Adjust anything here; nothing is saved or charged until you confirm.')}</ThemedText>
                 </View>
               </View>
               <ScrollView style={{ maxHeight: 460 }} keyboardShouldPersistTaps="handled">
                 <Line label="Your agent"><ThemedText style={s.value}>On</ThemedText></Line>
                 {canBook && (
-                  <Choice label="What it does" value={rec.mode} onChange={(mode) => set({ mode })}
+                  <Choice label="Mode" value={rec.mode} onChange={(mode) => set({ mode })}
                     options={[{ label: 'Book for me', value: 'HIRE' }, { label: 'Suggest only', value: 'SUGGEST' }]}
-                    note={rec.mode === 'HIRE' ? 'It hires the best applicant and pays from your saved card, within your limits.' : 'It picks; you tap Hire.'} />
+                    note={rec.mode === 'HIRE' ? 'Hires the best applicant and pays with your saved card, within your limits.' : 'Recommends an applicant; you confirm the hire.'} />
                 )}
                 {rec.mode === 'HIRE' && (
                   <>
-                    <Line label="Up to, per job" note={autonomy?.per_job_limit != null ? 'Your own — kept' : fromWhere}>
-                      <Money value={rec.perJob} onChange={(perJob) => set({ perJob })} label="Up to, per job" />
+                    <Line label="Limit per job" note={autonomy?.per_job_limit != null ? 'Your current limit' : fromWhere}>
+                      <Money value={rec.perJob} onChange={(perJob) => set({ perJob })} label="Limit per job" />
                     </Line>
-                    <Line label="Up to, a month" note={autonomy?.monthly_limit != null ? 'Your own — kept' : fromWhere}>
-                      <Money value={rec.monthly} onChange={(monthly) => set({ monthly })} label="Up to, a month" />
+                    <Line label="Limit per month" note={autonomy?.monthly_limit != null ? 'Your current limit' : fromWhere}>
+                      <Money value={rec.monthly} onChange={(monthly) => set({ monthly })} label="Limit per month" />
                     </Line>
                     <Line label="Pays with">
                       <ThemedText style={[s.value, !autonomy?.has_card && s.warn]}>
-                        {autonomy?.has_card ? 'Your saved card' : 'No card yet — it asks you'}
+                        {autonomy?.has_card ? 'Your saved card' : 'No card saved; you’ll be asked'}
                       </ThemedText>
                     </Line>
-                    <Choice label="Undo after it hires" note="Free, everything refunded" value={rec.undo}
+                    <Choice label="Undo window" note="Cancel with a full refund" value={rec.undo}
                       options={UNDO.map((m) => ({ label: `${m} min`, value: m }))} onChange={(undo) => set({ undo })} />
-                    <Toggle label="Accepts quotes" note="Within your limits; over them it asks you" value={rec.quotes} onChange={(quotes) => set({ quotes })} />
+                    <Toggle label="Accepts quotes" note="Within your limits; anything above needs your approval" value={rec.quotes} onChange={(quotes) => set({ quotes })} />
                     <Toggle label="Approves added work" note="Within your limits" value={rec.extra} onChange={(extra) => set({ extra })} />
-                    <Toggle label="Replies to your provider" note="From your house notes, marked as AI" value={rec.answer} onChange={(answer) => set({ answer })} />
+                    <Toggle label="Replies to your provider" note="Uses your house notes; labeled as AI" value={rec.answer} onChange={(answer) => set({ answer })} />
                   </>
                 )}
-                <Choice label="How patient" value={rec.patience} onChange={(patience) => set({ patience })}
+                <Choice label="Patience" value={rec.patience} onChange={(patience) => set({ patience })}
                   options={(['FAST', 'BALANCED', 'BEST'] as AgentPatience[]).map((p) => ({ label: PATIENCE_LABEL[p], value: p }))} />
-                <Choice label="Applicants rated" value={rec.minRating ?? 0} onChange={(v) => set({ minRating: v || null })}
+                <Choice label="Minimum rating" value={rec.minRating ?? 0} onChange={(v) => set({ minRating: v || null })}
                   options={[{ label: 'Any', value: 0 }, { label: '4.0★ +', value: 4 }, { label: '4.5★ +', value: 4.5 }]} />
-                <Choice label="Quiet hours" note="No notifications then; one morning summary" value={rec.quiet}
+                <Choice label="Quiet hours" note="Notifications are held and sent as one morning summary" value={rec.quiet}
                   options={QUIET.map((q, i) => ({ label: q.label, value: i }))} onChange={(quiet) => set({ quiet })} last />
               </ScrollView>
               {problem ? <ThemedText style={s.problem}>{problem}</ThemedText>
-                : <ThemedText style={s.muted}>Your wishes and anything set for a kind of job stay as they are.</ThemedText>}
+                : <ThemedText style={s.muted}>Your preferences and any job-type settings remain unchanged.</ThemedText>}
               <View style={[s.actions, fit.row]}>
                 <TouchableOpacity style={[s.secondary, fit.button]} onPress={() => setRec(null)} disabled={saving} accessibilityRole="button">
                   <ThemedText onTextLayout={fit.onLabelLayout} style={s.secondaryText}>Not now</ThemedText>
@@ -181,7 +181,7 @@ export function AgentRecommended({ settings, autonomy, disabled, onSaved, onAuto
                 <TouchableOpacity style={[s.primary, fit.button, !!problem && { opacity: 0.5 }]} onPress={save}
                   disabled={saving || !!problem} accessibilityRole="button">
                   {saving ? <ActivityIndicator color="#111827" /> : (
-                    <ThemedText onTextLayout={fit.onLabelLayout} style={s.primaryText}>Looks good, save</ThemedText>
+                    <ThemedText onTextLayout={fit.onLabelLayout} style={s.primaryText}>Confirm and save</ThemedText>
                   )}
                 </TouchableOpacity>
               </View>

@@ -32,7 +32,7 @@ export function AgentNameCard({ disabled }: { disabled?: boolean }) {
       setEditing(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (err: any) {
-      setError(err?.message ?? 'Not saved — please try again.');
+      setError(err?.message ?? 'Could not save. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -79,14 +79,14 @@ export function AgentNameCard({ disabled }: { disabled?: boolean }) {
           </View>
           {name.custom && (
             <TouchableOpacity disabled={saving} onPress={() => save(null)} accessibilityRole="button">
-              <ThemedText style={s.link}>Go back to {DEFAULT_AGENT_NAME}</ThemedText>
+              <ThemedText style={s.link}>Reset to {DEFAULT_AGENT_NAME}</ThemedText>
             </TouchableOpacity>
           )}
         </>
       )}
       {error && <ThemedText style={s.error}>{error}</ThemedText>}
       <ThemedText style={s.hint}>
-        Providers always see it marked as AI — “{seenAs}”.
+        Providers always see it labeled as AI: “{seenAs}”.
       </ThemedText>
     </View>
   );

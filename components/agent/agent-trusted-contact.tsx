@@ -68,21 +68,21 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
   };
 
   const ask = async (who = name, number = digits) => {
-    if (!who.trim()) { setProblem('Add their name, so they know who is asking.'); return; }
+    if (!who.trim()) { setProblem('Please enter their name.'); return; }
     if (!isUsPhone(number)) { setProblem('Enter their 10-digit US mobile number.'); return; }
     setBusy(true); setProblem(null);
     try {
       kept(await SkoFyApi.agent.askContact(who.trim(), `+1${number}`));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (err: any) {
-      setProblem(err?.message ?? 'Not sent — please try again.');
+      setProblem(err?.message ?? 'Message not sent. Please try again.');
     } finally { setBusy(false); }
   };
 
   const playReply = async (body: string) => {
     setBusy(true); setProblem(null);
     try { kept(await SkoFyApi.agent.testReply(body)); } catch (err: any) {
-      setProblem(err?.message ?? 'Not sent — please try again.');
+      setProblem(err?.message ?? 'Message not sent. Please try again.');
     } finally { setBusy(false); }
   };
 
@@ -102,9 +102,9 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
       <View style={s.head}>
         <KeyRound size={18} color="#111827" />
         <View style={{ flex: 1 }}>
-          <ThemedText style={s.title}>Someone at home</ThemedText>
+          <ThemedText style={s.title}>Trusted contact</ThemedText>
           <ThemedText style={s.muted}>
-            {speak("Your agent never answers a job's code — it proves someone you trust is there. When the provider arrives, your person gets the code by text and gives it to them in person.")}
+            {speak("Your agent never gives a provider the start code itself, because the code confirms that someone you trust is present. When the provider arrives, your contact receives the code by text and gives it to them in person.")}
           </ThemedText>
         </View>
       </View>
@@ -116,7 +116,7 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
             <ThemedText style={s.personName} numberOfLines={1}>{draft.contactName}</ThemedText>
             <View style={s.stateRow}>
               <BadgeCheck size={13} color="#15803D" />
-              <ThemedText style={s.agreed}>{savedNumber} · Said yes</ThemedText>
+              <ThemedText style={s.agreed}>{savedNumber} · Confirmed</ThemedText>
             </View>
           </View>
           <TouchableOpacity onPress={change} disabled={disabled} hitSlop={8} accessibilityRole="button">
@@ -134,18 +134,18 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
             <View style={[s.avatar, s.avatarWaiting]}><Clock3 size={16} color="#B45309" /></View>
             <View style={{ flex: 1 }}>
               <ThemedText style={s.personName} numberOfLines={1}>{draft.contactName}</ThemedText>
-              <ThemedText style={s.waiting}>{savedNumber} · Waiting for YES</ThemedText>
+              <ThemedText style={s.waiting}>{savedNumber} · Awaiting reply</ThemedText>
             </View>
           </View>
           <ThemedText style={s.body}>
-            {`We texted ${first} asking. They count once they reply YES — you'll get a notification.`}
+            {`We've sent ${first} a text. They'll be added once they reply YES, and we'll notify you.`}
           </ThemedText>
           <View style={s.row}>
             <TouchableOpacity onPress={() => ask(draft.contactName, usPhoneDigits(draft.contactPhone))} disabled={busy || disabled} hitSlop={8}>
-              <ThemedText style={s.link}>Text again</ThemedText>
+              <ThemedText style={s.link}>Resend</ThemedText>
             </TouchableOpacity>
             <TouchableOpacity onPress={change} disabled={busy || disabled} hitSlop={8}>
-              <ThemedText style={s.link}>Someone else</ThemedText>
+              <ThemedText style={s.link}>Choose someone else</ThemedText>
             </TouchableOpacity>
             <TouchableOpacity onPress={remove} disabled={busy || disabled} hitSlop={8}>
               <ThemedText style={[s.link, s.linkDanger]}>Remove</ThemedText>
@@ -169,10 +169,10 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
           </View>
           <TouchableOpacity style={[s.button, (disabled || busy) && s.buttonOff]} onPress={() => ask()} disabled={disabled || busy}
             accessibilityRole="button">
-            {busy ? <ActivityIndicator color="#111827" /> : <ThemedText style={s.buttonText}>Ask them by text</ThemedText>}
+            {busy ? <ActivityIndicator color="#111827" /> : <ThemedText style={s.buttonText}>Send request by text</ThemedText>}
           </TouchableOpacity>
           <ThemedText style={s.hint}>
-            {"They get one text saying who's asking, and reply YES to agree. Nothing else until a provider arrives."}
+            {"They'll receive one text explaining who is asking, and can reply YES to agree. We won't text them again until a provider arrives."}
           </ThemedText>
           {changing && (
             <TouchableOpacity onPress={() => { setChanging(false); setProblem(null); }} hitSlop={8}>
@@ -185,25 +185,25 @@ export function AgentTrustedContact({ a, disabled }: { a: AutonomyDraft; disable
       {!!problem && <ThemedText style={s.error}>{problem}</ThemedText>}
 
       <View style={[s.switchRow, s.divider]}>
-        <ThemedText style={[s.title, { flex: 1 }]}>{`Text ${agreed ? first : 'them'} every job's code`}</ThemedText>
+        <ThemedText style={[s.title, { flex: 1 }]}>{`Text ${agreed ? first : 'them'} the code for every job`}</ThemedText>
         <Switch value={draft.textCodes} onValueChange={(v) => set({ textCodes: v })} disabled={disabled || !agreed}
-          trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Text them every job's code" />
+          trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff" accessibilityLabel="Text them the code for every job" />
       </View>
       <ThemedText style={s.hint}>
-        {agreed ? "Or choose job by job, from each job's card." : 'Once they reply YES.'}
+        {agreed ? "Or choose for each job individually, from its card." : 'Available once they reply YES.'}
       </ThemedText>
 
       <View style={[s.switchRow, s.divider]}>
         <DoorClosed size={18} color="#111827" />
-        <ThemedText style={[s.title, { flex: 1 }]}>Nobody home? Outdoor work and deliveries without you</ThemedText>
+        <ThemedText style={[s.title, { flex: 1 }]}>Allow outdoor work and deliveries when nobody is home</ThemedText>
         <Switch value={draft.nobodyHome} onValueChange={(v) => set({ nobodyHome: v })} disabled={disabled}
           trackColor={{ false: '#D1D5DB', true: '#FFCE48' }} thumbColor="#fff"
           accessibilityLabel="Nobody will be home for outdoor work and deliveries" />
       </View>
       <ThemedText style={s.hint}>
         {draft.nobodyHome
-          ? "Lawn care, windows, a delivery and the like start with Nobody will be home: no code — the provider photographs arriving and the finished work, and you get 24 hours to check before they're paid. Change it in any job until they arrive. Work inside your home still needs you or your person."
-          : "For work that needs no one to let them in, turn on Nobody will be home in the job — or here, for every such job. The provider's photos stand in for the code."}
+          ? "Jobs such as lawn care, window cleaning and deliveries start with Nobody will be home turned on. No code is needed: the provider photographs their arrival and the finished work, and you have 24 hours to review before payment is released. You can change this on any job until the provider arrives. Work inside your home still requires you or your trusted contact."
+          : "For work that doesn't require anyone to let the provider in, turn on Nobody will be home for that job, or here for every eligible job. The provider's photos replace the start code."}
       </ThemedText>
       {autonomy.test_texts && (
         <TestTexts texts={testTexts} onRefresh={loadTestTexts} waiting={step === 'waiting'} busy={busy} onReply={playReply} />
@@ -227,7 +227,7 @@ function TestTexts({ texts, onRefresh, waiting, busy, onReply }: {
         </TouchableOpacity>
       </View>
       {texts.length === 0
-        ? <ThemedText style={s.testBody}>What your person would get shows up here.</ThemedText>
+        ? <ThemedText style={s.testBody}>Texts your contact would receive appear here.</ThemedText>
         : texts.slice(0, 4).map((t) => (
           <View key={`${t.at}-${t.from_them ? 'in' : 'out'}`} style={[s.bubble, t.from_them && s.bubbleThem]}>
             <ThemedText style={s.testMeta}>
