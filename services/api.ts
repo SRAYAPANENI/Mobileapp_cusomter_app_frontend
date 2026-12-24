@@ -1696,10 +1696,12 @@ export const SkoFyApi = {
     /** One tab of Your Jobs, newest first, a page at a time. `after`: the
      * last job already shown — its created_at exactly as the server sent it
      * (to the microsecond; a JS Date would round it and skip or repeat one). */
+    /** One tab of Your Jobs; 'all' is every job (every status falls in one tab). */
     listTab: async (
-      tab: keyof JobTabCounts, limit: number, after?: { created_at: string; id: string },
+      tab: keyof JobTabCounts | 'all', limit: number, after?: { created_at: string; id: string },
     ): Promise<any[]> => {
-      const q = new URLSearchParams({ tab, limit: String(limit) });
+      const q = new URLSearchParams({ limit: String(limit) });
+      if (tab !== 'all') q.set('tab', tab);
       if (after) { q.set('before_created_at', after.created_at); q.set('before_id', after.id); }
       return request(`/jobs?${q.toString()}`);
     },

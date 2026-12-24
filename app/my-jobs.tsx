@@ -2,6 +2,7 @@ import { CancelJobModal } from '@/components/cancel-job-modal';
 import { DisputeModal } from '@/components/dispute-modal';
 import { SkoFyBottomBar, useBottomBarClearance } from '@/components/skofy-bottom-bar';
 import { EmptyJobsState } from '@/components/empty-jobs-state';
+import { JobTabsBar } from '@/components/job-tabs-bar';
 import { NoInternetState } from '@/components/no-internet-state';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
@@ -334,15 +335,21 @@ export default function MyJobsScreen() {
   // "Completed" was previously missing entirely — a job fell out of every
   // tab's filter the moment it finished, with no way to ever come back and
   // see it again (no history view at all for a completed job).
-  const TABS = ['Open', 'Ongoing', 'Completed', 'Cancelled'] as const;
+  // All first, and shown first: one place for every job, as on the provider's
+  // dashboard — an empty Open tab no longer hides the jobs under way.
+  const TABS = ['All', 'Open', 'Ongoing', 'Completed', 'Cancelled'] as const;
   type Tab = typeof TABS[number];
-  const [activeTab, setActiveTab] = useState<Tab>('Open');
+  const [activeTab, setActiveTab] = useState<Tab>('All');
   const activeTabRef = React.useRef(activeTab);
   activeTabRef.current = activeTab;
   // How many jobs each tab holds — from the server, counting every job, not
-  // just the pages read so far.
+  // just the pages read so far. All is every tab together.
   const [tabCounts, setTabCounts] = useState<JobTabCounts | null>(null);
-  const countOf = (tab: Tab) => tabCounts?.[tab.toLowerCase() as keyof JobTabCounts];
+  const countOf = (tab: Tab): number | null => {
+    if (!tabCounts) return null;
+    if (tab === 'All') return tabCounts.open + tabCounts.ongoing + tabCounts.completed + tabCounts.cancelled;
+    return tabCounts[tab.toLowerCase() as keyof JobTabCounts];
+  };
   const [cancelJobId, setCancelJobId] = useState<string | null>(null);
   const [disputeJobId, setDisputeJobId] = useState<string | null>(null);
 
@@ -351,7 +358,7 @@ export default function MyJobsScreen() {
   // phone, so anything older never showed in any tab.
   const tabs = usePagedTabs<Tab, Job>(async (tab, last, limit) => {
     const data = await SkoFyApi.jobs.listTab(
-      tab.toLowerCase() as keyof JobTabCounts, limit,
+      tab.toLowerCase() as keyof JobTabCounts | 'all', limit,
       last && { created_at: last.createdAt, id: last.id },
     );
     return Array.isArray(data) ? data.map(mapApiJob) : [];
@@ -394,31 +401,14 @@ export default function MyJobsScreen() {
         <AnimatedLogoMark size={32} />
       </View>
 
-      <View style={styles.tabsRow}>
-        {TABS.map(tab => (
-          <TouchableOpacity
-            key={tab}
-            style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]}
-            onPress={() => chooseTab(tab)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === tab }}
-            accessibilityLabel={countOf(tab) != null ? `${tab}, ${countOf(tab)} jobs` : tab}
-          >
-            {/* A dash until the counts arrive, so the row doesn't jump. */}
-            <ThemedText style={[styles.tabCount, activeTab === tab && styles.tabBtnTextActive]} numberOfLines={1}>
-              {countOf(tab) ?? '–'}
-            </ThemedText>
-            <ThemedText
-              style={[styles.tabBtnText, activeTab === tab && styles.tabBtnTextActive]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-            >
-              {tab}
-            </ThemedText>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <JobTabsBar
+        tabs={TABS.map((tab) => ({ key: tab, label: tab === 'All' ? 'All Jobs' : tab, count: countOf(tab) }))}
+        active={activeTab}
+        onChange={chooseTab}
+        background={themeColors.card}
+        idle={themeColors.inputFilled}
+        mutedText={themeColors.textSecondary}
+      />
 
       {/* Offline with nothing to show (still loading, or no list yet): the
           full page. A list already shown stays, with the banner. */}
@@ -479,7 +469,7 @@ export default function MyJobsScreen() {
               <EmptyJobsState icon={CircleX} title="No cancelled jobs" subtitle="Cancelled and expired jobs will show up here." />
             ) : (
               <EmptyJobsState
-                title="No open jobs"
+                title={activeTab === 'All' ? 'No jobs yet' : 'No open jobs'}
                 subtitle="Post what you need done — providers nearby can apply within minutes."
                 onPress={() => {
                   // This used to jump straight into step1 with no location at
@@ -566,40 +556,6 @@ function makeStyles(t: typeof Colors.light) { return StyleSheet.create({
     fontSize: 20,
     lineHeight: 26,
     fontFamily: Fonts.poppinsBold,
-    color: '#000',
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
-    gap: 8,
-    backgroundColor: t.card,
-  },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    borderRadius: 12,
-    backgroundColor: t.inputFilled,
-    alignItems: 'center',
-  },
-  tabBtnActive: {
-    backgroundColor: '#FFCE48',
-  },
-  tabCount: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontFamily: Fonts.poppinsBold,
-    color: t.text,
-  },
-  tabBtnText: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontFamily: Fonts.poppinsSemiBold,
-    color: t.textSecondary,
-  },
-  tabBtnTextActive: {
     color: '#000',
   },
   listContent: {
