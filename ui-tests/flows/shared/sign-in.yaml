@@ -1,0 +1,34 @@
+# Shared (not run alone): a fresh start, signed in as the UI test customer with the test code.
+# The account comes from skofy-backend/scripts/local_stack.py up.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    file: dismiss-system-dialog.yaml
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 90000
+- tapOn: "Mobile number"
+- inputText: "2025550121"
+- hideKeyboard
+- tapOn: "Send OTP"
+# The local backend runs with test codes, so the app shows the code in a
+# "Dev Mode" pop-up first.
+- extendedWaitUntil:
+    visible: "Got it|Enter 6-digit code"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Got it"
+    commands:
+      - tapOn: "Got it"
+- extendedWaitUntil:
+    visible: "Enter 6-digit code"
+    timeout: 30000
+- tapOn: "Enter 6-digit code"
+- inputText: "123456"
+- hideKeyboard
+- tapOn: "Login"

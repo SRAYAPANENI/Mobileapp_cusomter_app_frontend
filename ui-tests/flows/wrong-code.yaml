@@ -1,0 +1,35 @@
+appId: ${APP_ID}
+name: A wrong code is refused and the customer stays on sign-in
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow:
+    file: shared/dismiss-system-dialog.yaml
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 90000
+- tapOn: "Mobile number"
+- inputText: "2025550121"
+- hideKeyboard
+- tapOn: "Send OTP"
+- extendedWaitUntil:
+    visible: "Got it|Enter 6-digit code"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Got it"
+    commands:
+      - tapOn: "Got it"
+- tapOn: "Enter 6-digit code"
+- inputText: "999999"
+- hideKeyboard
+- tapOn: "Login"
+- extendedWaitUntil:
+    visible: "Login Failed"
+    timeout: 60000
+- assertVisible: "OTP is incorrect or expired."
+- tapOn: "Got it"
+- assertVisible: "Welcome Back"
+- assertNotVisible: "My Jobs"

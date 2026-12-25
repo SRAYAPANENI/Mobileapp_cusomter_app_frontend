@@ -4,7 +4,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Colors, Fonts } from '@/constants/theme';
 import { usePostRequirement } from '@/context/PostRequirementContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { SkoFyApi } from '@/services/api';
+import { SkoFyApi, isSignedOutError } from '@/services/api';
 import { Image } from 'expo-image';
 import { File } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -171,7 +171,7 @@ export default function DescribeProblemScreen() {
       const code = e?.error_code as string | undefined;
       if (code === 'NETWORK_ERROR' || code === 'TIMEOUT' || code === 'INVALID_RESPONSE') {
         setAiError(e.message);
-      } else if (code === 'SESSION_EXPIRED') {
+      } else if (isSignedOutError(e)) {
         setAiError('Please sign in again to use AI analysis.');
       } else if (code === 'RATE_LIMITED') {
         setAiError("You've analysed a lot just now — wait a minute, or continue without it.");

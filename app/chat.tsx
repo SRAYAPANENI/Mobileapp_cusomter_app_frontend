@@ -35,7 +35,7 @@ import { Audio } from 'expo-av';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { alreadyRated, isRatingSkipped, markRatingSkipped, markRatingSubmitted } from '@/services/ratingReminders';
-import { SkoFyApi, TokenStore, getFreshAccessToken } from '@/services/api';
+import { SkoFyApi, TokenStore, getFreshAccessToken, isSignedOutError } from '@/services/api';
 import { jobContactOpen } from '@/services/job-contact';
 // The call's audio — through our own media server (docs/CALL_RECORDING_DESIGN.md).
 import { CallMedia, CallMediaEnded } from '@/services/call/callMedia';
@@ -653,7 +653,7 @@ export default function ChatScreen() {
       // No longer part of this job (e.g. it reopened to another provider).
       .catch((err: any) => {
         if (err?.error_code === 'FORBIDDEN' || err?.error_code === 'NOT_FOUND') { setJobStatus('CLOSED'); return true; }
-        return err?.error_code === 'SESSION_EXPIRED';
+        return isSignedOutError(err);
       });
   };
   refreshJobStatusRef.current = () => { void refreshJobStatus(); };
@@ -798,7 +798,7 @@ export default function ChatScreen() {
         if (event.code === 4401) {
           SkoFyApi.auth.checkSession()
             .then(() => scheduleReconnect())
-            .catch((err: any) => { if (err?.error_code !== 'SESSION_EXPIRED') scheduleReconnect(); });
+            .catch((err: any) => { if (!isSignedOutError(err)) scheduleReconnect(); });
           return;
         }
         if (event.code !== 4403 && event.code !== 4404) scheduleReconnect();

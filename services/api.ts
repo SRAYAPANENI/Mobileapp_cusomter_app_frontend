@@ -44,7 +44,13 @@ const NGROK_URL = 'https://dill-unstirred-amply.ngrok-free.dev/v1';
 // No laptop or ngrok tunnel needed. Switch back to NGROK_URL to test
 // against a local backend.
 const AWS_URL = 'https://13-207-52-180.sslip.io/v1';
-export const BASE_URL = AWS_URL;
+// The UI test build (ui-tests/build-apk.js) points at the backend on the test
+// PC instead. Only an address on that PC is accepted, so a stray variable can
+// never send a real build somewhere else.
+const UI_TEST_URL = process.env.EXPO_PUBLIC_UI_TEST_API_URL;
+const isTestPcUrl = (url?: string): url is string =>
+  !!url && /^http:\/\/(10\.0\.2\.2|127\.0\.0\.1|localhost)(:\d+)?\/v1$/.test(url);
+export const BASE_URL = isTestPcUrl(UI_TEST_URL) ? UI_TEST_URL : AWS_URL;
 if (__DEV__) console.log('[SkoFyApi] BASE_URL:', BASE_URL, '__DEV__:', __DEV__);
 
 // Publishable keys are safe to ship in client code (unlike the secret key,
@@ -145,6 +151,7 @@ export function forgetOnSignOut(forget: () => void): () => void {
 export const TokenStore = {
   async setTokens(access: string, refresh: string) {
     signedOutOnPurpose = false;          // a new login (endSession)
+    loginGeneration += 1;                // refusals of older logins can't end this one
     await SecureStore.setItemAsync(TOKEN_KEY, access, KEYCHAIN);
     await SecureStore.setItemAsync(REFRESH_KEY, refresh, KEYCHAIN);
   },
@@ -374,6 +381,20 @@ export function setSessionExpiredHandler(fn: () => void): void {
 let sessionEndPending = false;
 // Set by logout, cleared by the next login (TokenStore.setTokens).
 let signedOutOnPurpose = false;
+// Which login this is: one more on every sign-in (TokenStore.setTokens). A
+// request remembers the login it was sent under, and a refusal ends that
+// login only. A screen that asked a moment before the person signed in got
+// its refusal a moment after — and, where the keychain is slow, that refusal
+// wiped the brand-new login ("Signed out" right after signing in).
+let loginGeneration = 0;
+
+/** Ends the session if the login a refusal was about is still the current one. */
+async function endSessionFor(generation: number): Promise<boolean> {
+  if (generation !== loginGeneration) return false;
+  await endSession();
+  return true;
+}
+
 async function endSession(): Promise<void> {
   await TokenStore.clear();
   // They logged out themselves: a request still in flight then being refused
@@ -503,10 +524,12 @@ async function request<T = any>(
   // A form (photos): fetch sets the multipart boundary itself.
   if (fetchOptions.body instanceof FormData) delete headers['Content-Type'];
 
+  const generation = loginGeneration;
+  let sentToken: string | null = null;
   if (!skipAuth) {
-    const token = await TokenStore.getAccessToken();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    sentToken = await TokenStore.getAccessToken();
+    if (sentToken) {
+      headers['Authorization'] = `Bearer ${sentToken}`;
     }
   }
 
@@ -527,18 +550,30 @@ async function request<T = any>(
 
   // Auto-refresh on 401
   if (response.status === 401 && !skipAuth) {
-    const newToken = await _refreshAccessToken();
-    if (newToken) {
-      headers['Authorization'] = `Bearer ${newToken}`;
+    const again = async (token: string, ofLogin: number): Promise<T> => {
+      headers['Authorization'] = `Bearer ${token}`;
       const retried = await timedFetch(fullUrl, { ...fetchOptions, headers }, limit);
-      await endSessionIfRefused(retried);
+      await endSessionIfRefused(retried, ofLogin);
       const result = await _parseResponse<T>(retried);
       afterWrite(endpoint, fetchOptions.method);
       return result;
+    };
+    // Signed in since this was sent: ask again as the new login.
+    const signedInSince = async (): Promise<string | null> =>
+      generation !== loginGeneration ? TokenStore.getAccessToken() : null;
+    const newer = await signedInSince();
+    if (newer) return again(newer, loginGeneration);
+    // Sent signed out: refused for that, and there's no session to end.
+    if (!sentToken) throw NOT_SIGNED_IN;
+    const newToken = await _refreshAccessToken();
+    if (newToken) return again(newToken, generation);
+    // Refresh refused → signed out (unless they've signed in again since)
+    if (await endSessionFor(generation)) {
+      throw { success: false, error_code: 'SESSION_EXPIRED', message: 'Please log in again.' } as ApiError;
     }
-    // Refresh refused → signed out
-    await endSession();
-    throw { success: false, error_code: 'SESSION_EXPIRED', message: 'Please log in again.' } as ApiError;
+    const current = await signedInSince();
+    if (current) return again(current, loginGeneration);
+    throw NOT_SIGNED_IN;
   }
 
   if (response.ok) {
@@ -556,13 +591,28 @@ async function request<T = any>(
 // logging out and in again got out of it. Only the token's own refusals
 // count — a wrong password is a 401 too.
 const SESSION_REFUSED = new Set(['INVALID_TOKEN', 'TOKEN_REVOKED']);
-async function endSessionIfRefused(response: Response): Promise<void> {
+async function endSessionIfRefused(response: Response, generation: number): Promise<void> {
   if (response.status !== 401) return;
   const body = await response.clone().json().catch(() => null);
   if (!SESSION_REFUSED.has(body?.error_code)) return;
-  await endSession();
-  throw { success: false, error_code: 'SESSION_EXPIRED', message: 'Please log in again.' } as ApiError;
+  if (await endSessionFor(generation)) {
+    throw { success: false, error_code: 'SESSION_EXPIRED', message: 'Please log in again.' } as ApiError;
+  }
 }
+
+/** Not signed in any more, or never was: stop retrying and leave it to the login screen. */
+export function isSignedOutError(err: any): boolean {
+  return err?.error_code === 'SESSION_EXPIRED' || err?.error_code === 'NOT_SIGNED_IN';
+}
+
+// Asked while signed out (a screen still open behind the login screen): not
+// "Signed out" — there was no session to end.
+const NOT_SIGNED_IN: ApiError = {
+  success: false,
+  error_code: 'NOT_SIGNED_IN',
+  message: 'Please log in.',
+  details: {},
+};
 
 async function _parseResponse<T>(response: Response): Promise<T> {
   let json: any;
@@ -728,6 +778,7 @@ async function _logoutOnServer(access: string | null, refresh: string | null, bo
 // expired token silently lost live chat and calls: offers were never
 // delivered and nothing rang. Every socket gets its token from here.
 export async function getFreshAccessToken(): Promise<string | null> {
+  const generation = loginGeneration;
   const token = await TokenStore.getAccessToken();
   if (token && !_expiresWithin(token, 60)) return token;
   // Never signed in on this phone at all (a fresh install, or signed out):
@@ -739,9 +790,10 @@ export async function getFreshAccessToken(): Promise<string | null> {
   try {
     const fresh = await _refreshAccessToken();
     if (fresh) return fresh;
-    // Refused: the session is over — signed out, not left half-working.
-    await endSession();
-    return null;
+    // Refused: the session is over — signed out, not left half-working
+    // (unless they signed in again meanwhile: then that login is the answer).
+    if (await endSessionFor(generation)) return null;
+    return TokenStore.getAccessToken();
   } catch {
     // Offline: hand back the stored token; the socket just retries later.
     return token;
@@ -1661,6 +1713,7 @@ export const SkoFyApi = {
         message: message || "Your photos didn't upload. Check your connection and try again, or remove them to post without.",
         details: {},
       });
+      const generation = loginGeneration;
       const token = await getFreshAccessToken().catch(() => null);
       let res: Response;
       try {
@@ -1672,7 +1725,7 @@ export const SkoFyApi = {
       } catch {
         throw failed();
       }
-      await endSessionIfRefused(res);
+      await endSessionIfRefused(res, generation);
       const json = await res.json().catch(() => null);
       if (!res.ok || !Array.isArray(json?.data)) throw failed(res.ok ? undefined : json?.message);
       return json.data;

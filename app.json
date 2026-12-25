@@ -110,6 +110,7 @@
       "./plugins/with-ios-google-maps.js",
       "./plugins/with-pushkit-voip.js",
       "./plugins/with-notification-sounds.js",
+      "./plugins/with-ui-test-build.js",
       [
         "expo-local-authentication",
         {

@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+name: The customer's posted job is on My Jobs and opens
+---
+- runScript: shared/post-job.js
+- runFlow: shared/sign-in.yaml
+- extendedWaitUntil:
+    visible: "My Jobs"
+    timeout: 60000
+- tapOn: "My Jobs"
+- extendedWaitUntil:
+    visible: ${output.jobTitle}
+    timeout: 60000
+- tapOn: ${output.jobTitle}
+- extendedWaitUntil:
+    visible: ".*kitchen sink.*"
+    timeout: 60000

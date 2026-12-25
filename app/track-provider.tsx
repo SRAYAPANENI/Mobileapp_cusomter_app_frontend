@@ -15,7 +15,7 @@ import { EarlyStartCard } from '@/components/early-start-card';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { SkoFyApi, BASE_URL, getFreshAccessToken, MeetingInfo } from '@/services/api';
+import { SkoFyApi, BASE_URL, getFreshAccessToken, isSignedOutError, MeetingInfo } from '@/services/api';
 import { MeetingCard } from '@/components/meeting-card';
 import { InspectionReport, InspectionReportCard } from '@/components/inspection-report-card';
 import { kmToMiles } from '@/services/units';
@@ -621,7 +621,7 @@ export default function TrackProviderScreen() {
         setJobGone(true);
         return;
       }
-      if (err?.error_code === 'SESSION_EXPIRED') return;
+      if (isSignedOutError(err)) return;
       retry = setTimeout(() => { void attempt(Math.min(wait * 2, 15_000)); }, wait);
     });
     void attempt(2_000);

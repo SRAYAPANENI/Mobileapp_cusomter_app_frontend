@@ -1,0 +1,9 @@
+# Shared: if Android says something "isn't responding" (a slow emulator does),
+# keep waiting instead of closing anything.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible: ".*isn't responding.*"
+    commands:
+      - tapOn: "Wait"

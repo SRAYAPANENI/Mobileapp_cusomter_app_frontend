@@ -1,4 +1,4 @@
-import { SkoFyApi, getFreshAccessToken, type SupportCallView } from '@/services/api';
+import { SkoFyApi, getFreshAccessToken, isSignedOutError, type SupportCallView } from '@/services/api';
 
 // A support ticket's live line (/ws/support/<ticket>): call updates, typing
 // and new messages from the server while the support chat is open. Only knows
@@ -56,7 +56,7 @@ export function openSupportCallLine(ticketId: string, { onCall, onTyping, onMess
       // normal "Signed Out" flow if it's the former; otherwise reconnect.
       if (e.code === 4401) {
         SkoFyApi.auth.checkSession().then(scheduleReconnect, (err: any) => {
-          if (err?.error_code !== 'SESSION_EXPIRED') scheduleReconnect();
+          if (!isSignedOutError(err)) scheduleReconnect();
         });
       } else {
         scheduleReconnect();

@@ -1,0 +1,8 @@
+appId: ${APP_ID}
+name: The customer signs in with the code and lands on Home
+---
+- runFlow: shared/sign-in.yaml
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 60000
+- assertNotVisible: "Welcome Back"
