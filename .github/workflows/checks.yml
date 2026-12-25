@@ -1,0 +1,36 @@
+# Runs on every push to main and every pull request: the type check, then the
+# JavaScript bundle (expo export) — the step that caught a Babel-only error
+# tsc missed. It builds no APK and needs no secrets. The UI tests (Maestro, on
+# the emulator) stay a local run — see "UI tests" in docs/TESTING.md in the
+# root repo.
+
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Type check and bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - name: Bundle for Android
+        run: npx expo export --platform android --output-dir dist-ci
