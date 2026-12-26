@@ -130,6 +130,7 @@ async function readSecure(key: string): Promise<string | null> {
 // to forget it; it's forgotten whenever the session is cleared (sign-out,
 // deleted account, an ended session), so the next account never sees it.
 const signOutForgets = new Set<() => void>();
+const signedInListeners = new Set<() => void>();
 /** Something Rez is about to do unless stopped, or a hire to undo (app/domain/countdowns.py). */
 export interface Countdown {
   key: string;
@@ -148,6 +149,12 @@ export function forgetOnSignOut(forget: () => void): () => void {
   return () => { signOutForgets.delete(forget); };
 }
 
+/** Someone just signed in (their account is stored). */
+export function onSignedIn(listener: () => void): () => void {
+  signedInListeners.add(listener);
+  return () => { signedInListeners.delete(listener); };
+}
+
 export const TokenStore = {
   async setTokens(access: string, refresh: string) {
     signedOutOnPurpose = false;          // a new login (endSession)
@@ -163,6 +170,7 @@ export const TokenStore = {
   },
   async setUser(user: AuthUser) {
     await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user), KEYCHAIN);
+    signedInListeners.forEach((listener) => { try { listener(); } catch { /* never breaks a sign-in */ } });
   },
   async getUser(): Promise<AuthUser | null> {
     const raw = await readSecure(USER_KEY);

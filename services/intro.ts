@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useSyncExternalStore } from 'react';
-import { TokenStore, forgetOnSignOut } from './api';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { TokenStore, forgetOnSignOut, onSignedIn } from './api';
 
 // What this person has already been shown on this phone: the welcome slides,
 // the icon tour, each first-time hint, and a hidden "Get started" list
@@ -32,7 +32,9 @@ function set(next: IntroState) {
 async function read(): Promise<IntroState> {
   try {
     const userId = (await TokenStore.getUser())?.user_id;
-    if (!userId) return UNREADABLE;
+    // Nobody signed in yet: home's tabs are already there under the login
+    // screen when the app opens. Not an answer â€” read when they sign in.
+    if (!userId) return (await TokenStore.getAccessToken()) ? UNREADABLE : NOT_READ;
     const raw = await SecureStore.getItemAsync(keyFor(userId));
     let marks: string[] = [];
     try { marks = raw ? JSON.parse(raw) : []; } catch { /* corrupt: start again */ }
@@ -52,15 +54,29 @@ function load() {
   loading = mine;
 }
 
+// Signed in: whatever was read before is not about this account.
+// (The same account again: nothing to forget.)
+onSignedIn(async () => {
+  const userId = (await TokenStore.getUser().catch(() => null))?.user_id;
+  if (userId && userId === state.userId) return;
+  loading = null;
+  set(NOT_READ);
+  load();
+});
 // The next account reads its own.
 forgetOnSignOut(() => { loading = null; tourEndedNow = false; set(NOT_READ); });
 
+// One write at a time: two close together could land in the wrong order and
+// bring something already seen back.
+let writing: Promise<unknown> = Promise.resolve();
+
 function change(edit: (marks: Set<string>) => void) {
-  if (!state.userId) return;
+  const { userId } = state;
+  if (!userId) return;
   const marks = new Set(state.marks);
   edit(marks);
   set({ ...state, marks });
-  SecureStore.setItemAsync(keyFor(state.userId), JSON.stringify([...marks])).catch(() => {});
+  writing = writing.then(() => SecureStore.setItemAsync(keyFor(userId), JSON.stringify([...marks]))).catch(() => {});
 }
 
 export function markSeen(mark: IntroMark) {
@@ -80,4 +96,15 @@ export function useIntro(): { ready: boolean; seen: (mark: IntroMark) => boolean
   const now = useSyncExternalStore(subscribe, () => state);
   useEffect(load, [now.ready]);
   return { ready: now.ready, seen: (mark) => !now.readable || now.marks.has(mark) };
+}
+
+/** What the main tabs show: a blank moment while this is read, the welcome
+ * slides, or the app. Once in the app it stays there while a sign-out is on
+ * its way to the login screen — it doesn't go white under the message. */
+export function useWelcome(): 'wait' | 'slides' | 'app' {
+  const { ready, seen } = useIntro();
+  const inApp = useRef(false);
+  if (ready) inApp.current = seen('welcome');
+  if (inApp.current) return 'app';
+  return ready ? 'slides' : 'wait';
 }
