@@ -1,0 +1,51 @@
+# scene: hired
+# The customer writes to the hired provider from the job's tracking screen;
+# the provider gets it, and the provider's reply shows up while the chat is open.
+appId: ${APP_ID}
+name: The customer and the hired provider chat
+---
+- runFlow: shared/sign-in.yaml
+- extendedWaitUntil:
+    visible: "My Jobs"
+    timeout: 90000
+- tapOn: "My Jobs"
+- extendedWaitUntil:
+    visible: ${JOB_TITLE}
+    timeout: 60000
+- tapOn: "Track Provider"
+- extendedWaitUntil:
+    visible: "Pia Provider"
+    timeout: 30000
+- tapOn: "Chat"
+- extendedWaitUntil:
+    visible: "Type a message..."
+    timeout: 30000
+- tapOn: "Type a message..."
+- inputText: "Hello, the gate code is 4321."
+- hideKeyboard
+# The send button has no label yet (see ui-tests/README): it sits at the
+# bottom right once the keyboard is down.
+- tapOn:
+    point: "90%,94%"
+- extendedWaitUntil:
+    visible: "Hello, the gate code is 4321."
+    timeout: 30000
+# The provider got it.
+- runScript:
+    file: shared/api.js
+    env:
+      ROLE: provider
+      METHOD: GET
+      PATH: /jobs/${JOB_ID}/messages
+- assertTrue: ${output.api.some(m => m.message == 'Hello, the gate code is 4321.')}
+# The provider answers; it appears in the open chat without leaving it.
+- runScript:
+    file: shared/api.js
+    env:
+      ROLE: provider
+      METHOD: POST
+      PATH: /jobs/${JOB_ID}/messages
+      BODY: '{"message": "Thanks, I will be there at noon."}'
+- extendedWaitUntil:
+    visible: "Thanks, I will be there at noon."
+    timeout: 30000

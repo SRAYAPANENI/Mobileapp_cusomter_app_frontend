@@ -1,0 +1,80 @@
+# scene: fresh
+# The customer posts a job from Book: the saved home address, a description,
+# no AI (it isn't set up locally — the app must let her go on without it), a
+# profession and skill picked by hand, a deadline. The job shows in My Jobs
+# and reaches the test provider nearby.
+appId: ${APP_ID}
+name: The customer posts a job without the AI
+---
+- runFlow: shared/sign-in.yaml
+- extendedWaitUntil:
+    visible: "Book"
+    timeout: 90000
+- runFlow:
+    when:
+      visible: "Maybe later"
+    commands:
+      - tapOn: "Maybe later"
+- tapOn: "Book"
+- extendedWaitUntil:
+    visible: "Post a Job"
+    timeout: 30000
+- tapOn: "Post a Job"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 30000
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "1600 Amphitheatre Pkwy.*"
+    timeout: 30000
+- tapOn: "Describe the issue in your own words \\(optional\\)"
+- inputText: "Water drips from the pipe under the kitchen sink whenever the tap runs."
+- tapOn: "Done typing"
+# The AI can't be reached here: the app says so and lets her go on.
+- tapOn: "Analyze with AI"
+- extendedWaitUntil:
+    visible: ".*You can still continue without it.*"
+    timeout: 60000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Choose a profession"
+    timeout: 30000
+- tapOn: "Choose a profession"
+- tapOn: "AC Technician"
+- tapOn: "View Job Summary"
+# No skill yet: the app asks for one first.
+- extendedWaitUntil:
+    visible: "Choose at least one skill for AC Technician"
+    timeout: 15000
+- tapOn: "Leak Repair"
+- tapOn: "Update Skills"
+- tapOn: "View Job Summary"
+- extendedWaitUntil:
+    visible: "Set your deadline"
+    timeout: 15000
+- tapOn: "In 2 hours"
+- tapOn: "Set time"
+- tapOn: "View Job Summary"
+- extendedWaitUntil:
+    visible: "Review Your Requirement"
+    timeout: 15000
+- assertVisible: "AC Technician"
+- assertVisible: "Leak Repair"
+- assertVisible: "1600 Amphitheatre Pkwy.*"
+- tapOn: "Post Requirement"
+- extendedWaitUntil:
+    visible: "Requirement Posted!"
+    timeout: 60000
+- tapOn: "View My Jobs"
+- extendedWaitUntil:
+    visible: "AC Technician . Leak Repair"
+    timeout: 30000
+- assertVisible: "Finding providers"
+# The server agrees: the test provider nearby has it in New Jobs.
+- runScript:
+    file: shared/api.js
+    env:
+      ROLE: provider
+      METHOD: GET
+      PATH: /jobs/inbound
+- assertTrue: ${output.api.length == 1 && output.api[0].title.indexOf('Leak Repair') >= 0}

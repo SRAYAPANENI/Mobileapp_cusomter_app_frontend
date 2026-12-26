@@ -1,0 +1,42 @@
+# scene: done
+# A finished job: the rating form opens on its own after sign-in, shows what
+# Dodorez checked, and saves the customer's stars.
+appId: ${APP_ID}
+name: The customer rates the finished job
+---
+- runFlow: shared/sign-in.yaml
+- extendedWaitUntil:
+    visible: "Rate Your Experience"
+    timeout: 90000
+- assertVisible: "How was your service with Pia Provider?"
+- assertVisible: "What Dodorez checked"
+# The stars have no labels yet (see ui-tests/README): the fifth star of each
+# of the four rows, where the form opens.
+- tapOn:
+    point: "49%,42%"
+- tapOn:
+    point: "49%,53%"
+- tapOn:
+    point: "49%,63%"
+- tapOn:
+    point: "49%,74%"
+- scrollUntilVisible:
+    element: "Submit Rating"
+    direction: DOWN
+- tapOn: "No"
+- tapOn: "Submit Rating"
+- extendedWaitUntil:
+    visible: "Thank You!"
+    timeout: 30000
+- assertVisible: "Tip Pia Provider"
+- tapOn: "Done"
+- assertNotVisible: "Rate Your Experience"
+# Saved: five stars on the provider's record. (As the provider: signing in
+# as the customer here would sign the app out.)
+- runScript:
+    file: shared/api.js
+    env:
+      ROLE: provider
+      METHOD: GET
+      PATH: /jobs/${JOB_ID}/rating-status
+- assertTrue: ${output.api.customer_has_rated == true}
