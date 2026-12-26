@@ -21,6 +21,7 @@ import {
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, FlatList, Keyboard, Linking, Platform, StyleSheet, TouchableOpacity, Vibration, View } from 'react-native';
 import { TextInput } from '@/components/scaled-text';
+import { FirstTimeHint } from '@/components/intro/first-time-hint';
 import { OffAppNote } from '@/components/off-app-note';
 import type { OffAppAnswer } from '@/components/off-app-question';
 import { RatingDimensions, RatingModal } from '@/components/ui/rating-modal';
@@ -1262,6 +1263,7 @@ export default function ChatScreen() {
         </View>
       )}
 
+      {!offline && <FirstTimeHint id="chat" style={{ marginHorizontal: 16, marginTop: 10 }} />}
       {offline ? (
         <NoInternetState onRetry={loadHistory} />
       ) : (

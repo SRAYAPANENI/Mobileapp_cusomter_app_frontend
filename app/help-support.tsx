@@ -10,6 +10,7 @@ import {
   Headphones,
   HelpCircle,
   MessageCircle,
+  PlayCircle,
   Search
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -116,6 +117,12 @@ export default function HelpSupportScreen() {
               <MessageCircle size={24} color="#3B82F6" />
             </View>
             <ThemedText style={styles.actionTitle}>Chat with Us</ThemedText>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionCard} onPress={() => router.push('/how-it-works' as any)}>
+            <View style={[styles.iconBox, { backgroundColor: '#FFF7DB' }]}>
+              <PlayCircle size={24} color="#7A5600" />
+            </View>
+            <ThemedText style={styles.actionTitle}>How it works</ThemedText>
           </TouchableOpacity>
         </View>
 

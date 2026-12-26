@@ -1,0 +1,94 @@
+# scene: fresh
+# The first sign-in: three welcome slides, the icon tour over home, and the
+# Get started list. None of it comes back on the next launch; Help replays it.
+appId: ${APP_ID}
+name: A new customer is shown around once
+---
+- runFlow:
+    file: shared/sign-in.yaml
+    env:
+      KEEP_INTRO: "yes"
+- extendedWaitUntil:
+    visible: "Say what you need"
+    timeout: 60000
+- takeScreenshot: ui-tests/results/intro-1-slide
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Choose who you want"
+    timeout: 10000
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Your payment is protected"
+    timeout: 10000
+- assertNotVisible: "Skip"
+- tapOn: "Get started"
+- extendedWaitUntil:
+    visible: "Tell us what you need"
+    timeout: 60000
+- assertVisible: "1 of 6"
+- takeScreenshot: ui-tests/results/intro-2-tour-first
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Prefer to type\\?"
+    timeout: 10000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Tell us what you need"
+    timeout: 10000
+- tapOn: "Next"
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "3 of 6"
+    timeout: 10000
+- takeScreenshot: ui-tests/results/intro-3-tour-bar
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Your AI helper"
+    timeout: 10000
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "5 of 6"
+    timeout: 10000
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "6 of 6"
+    timeout: 10000
+- takeScreenshot: ui-tests/results/intro-4-tour-last
+- tapOn: "Done"
+- assertNotVisible: "6 of 6"
+# The test customer has a saved address and no job yet.
+- extendedWaitUntil:
+    visible: "Three quick steps to your first job"
+    timeout: 30000
+- assertVisible: "1 of 3 done"
+- takeScreenshot: ui-tests/results/intro-5-get-started
+- tapOn: "Post: Post your first job"
+- extendedWaitUntil:
+    visible: "Post a Job"
+    timeout: 15000
+# Shown once.
+- launchApp:
+    stopApp: true
+    clearState: false
+- extendedWaitUntil:
+    visible: "Three quick steps to your first job"
+    timeout: 60000
+- assertNotVisible: "Skip tour"
+- tapOn: "Hide the Get started list"
+- assertNotVisible: "Three quick steps to your first job"
+# Help shows it again.
+- openLink: skofycustomerapp://help-support
+- extendedWaitUntil:
+    visible: "How it works"
+    timeout: 30000
+- tapOn: "How it works"
+- extendedWaitUntil:
+    visible: "Say what you need"
+    timeout: 15000
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Skip tour"
+    timeout: 30000
+- tapOn: "Skip tour"
+- assertNotVisible: "Skip tour"
+- assertVisible: "Ask Dodorez"

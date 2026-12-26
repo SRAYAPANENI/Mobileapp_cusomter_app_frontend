@@ -20,7 +20,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated'
 import { Image } from 'expo-image';
 import { usePhotoPicker } from '@/components/photo-picker';
 import * as Location from 'expo-location';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   AlertCircle,
   Bell,
@@ -126,6 +126,9 @@ export default function ProfileScreen() {
   const [confirmDeleteAddrIdx, setConfirmDeleteAddrIdx] = useState<number | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
+  // "Save your address" on home's Get started list: straight to the form.
+  const { addAddress } = useLocalSearchParams<{ addAddress?: string }>();
+  useEffect(() => { if (addAddress === '1') setIsAddAddressOpen(true); }, [addAddress]);
   const [newAddressType, setNewAddressType] = useState('');
   const [newAddressValue, setNewAddressValue] = useState('');
   // Captured alongside newAddressValue whenever it comes from a Places

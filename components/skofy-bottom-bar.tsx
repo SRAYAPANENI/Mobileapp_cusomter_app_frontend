@@ -15,6 +15,7 @@ import {
 } from 'lucide-react-native';
 import Reanimated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 
+import { useTourTarget } from '@/components/intro/icon-tour';
 import { ThemedText } from '@/components/themed-text';
 import { VoicePostModal } from '@/components/voice-post-modal';
 import { Fonts } from '@/constants/theme';
@@ -73,6 +74,9 @@ export function useBottomBarClearance(): number {
 
 export function SkoFyBottomBar({ activeTab, onBookPress, onJobPosted }: SkoFyBottomBarProps) {
   const insets = useSafeAreaInsets();
+  // Home's bar is the one the icon tour points at.
+  const jobsTarget = useTourTarget(activeTab === 'home' ? 'my-jobs' : null);
+  const profileTarget = useTourTarget(activeTab === 'home' ? 'profile' : null);
   // Shared with Home (one request between them).
   const profile: any = useCustomerProfile().data;
   const profileImageUrl: string | null = profile?.profile_image_url || null;
@@ -230,6 +234,7 @@ export function SkoFyBottomBar({ activeTab, onBookPress, onJobPosted }: SkoFyBot
 
           {/* 2. My Jobs */}
           <TouchableOpacity
+            ref={jobsTarget}
             style={styles.navTabItem}
             onPress={() => goToTab(activeTab, 'my-jobs')}
             activeOpacity={0.75}
@@ -278,6 +283,7 @@ export function SkoFyBottomBar({ activeTab, onBookPress, onJobPosted }: SkoFyBot
 
           {/* 5. Profile */}
           <TouchableOpacity
+            ref={profileTarget}
             style={styles.navTabItem}
             onPress={() => goToTab(activeTab, 'profile')}
             activeOpacity={0.75}

@@ -17,6 +17,8 @@ import { useOfflinePage } from '@/components/offline-gate';
 import { useReloadWhenBackOnline } from '@/services/connection';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { RatingReminder } from '@/components/rating-reminder';
+import { GetStarted } from '@/components/intro/get-started';
+import { useTourTarget } from '@/components/intro/icon-tour';
 import { BASE_URL, SkoFyApi } from '@/services/api';
 import { readHomeCache, writeHomeCache } from '@/services/homeCache';
 import { looksLikeLink, placeFromLink } from '@/services/location-link';
@@ -369,6 +371,10 @@ export default function HomeScreen() {
   const [savedAddresses, setSavedAddresses] = useState<Array<{ id: string; label: string; full_address: string; lat?: number; lng?: number }>>([]);
   // Only while notifications are really off (hooks/use-notification-nudge.ts).
   const notifNudge = useNotificationNudge();
+  // What the icon tour points at (components/intro/icon-tour.tsx).
+  const askTarget = useTourTarget('ask');
+  const manualTarget = useTourTarget('manual');
+  const bellTarget = useTourTarget('notifications');
   const [showViewLocationSheet, setShowViewLocationSheet] = useState(false);
 
   const lastBackPressTime = useRef<number>(0);
@@ -1572,14 +1578,14 @@ export default function HomeScreen() {
             "Hey Dodorez" orb in the bottom bar; every other surface stays
             branded (charcoal + gold) so that orb keeps reading as special
             instead of one more colorful thing among many. */}
-        <TouchableOpacity style={styles.cultfitPrimaryCta} onPress={handleVoiceTrigger} activeOpacity={0.88}>
+        <TouchableOpacity ref={askTarget} style={styles.cultfitPrimaryCta} onPress={handleVoiceTrigger} activeOpacity={0.88}>
           <View style={styles.cultfitCtaSolid}>
             <Mic size={17} color="#FFCE48" strokeWidth={2.5} />
             <ThemedText style={styles.cultfitPrimaryCtaText}>Ask Dodorez</ThemedText>
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.cultfitSecondaryCta} onPress={handlePostRequestTrigger} activeOpacity={0.88}>
+        <TouchableOpacity ref={manualTarget} style={styles.cultfitSecondaryCta} onPress={handlePostRequestTrigger} activeOpacity={0.88}>
           <Pencil size={15} color="#111827" strokeWidth={2} />
           <ThemedText style={styles.cultfitSecondaryCtaText}>Manual</ThemedText>
         </TouchableOpacity>
@@ -1776,7 +1782,7 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               {/* The hiring agent: one tap away from anywhere on home. */}
               <AgentHeaderButton summary={agentSummary} />
-              <TouchableOpacity style={styles.notificationButton} onPress={() => { setUnreadNotifCount(0); router.push('/notifications'); }}>
+              <TouchableOpacity ref={bellTarget} style={styles.notificationButton} onPress={() => { setUnreadNotifCount(0); router.push('/notifications'); }}>
                 <Bell size={22} color="#111827" />
                 {unreadNotifCount > 0 && <View style={styles.notifBadge} />}
               </TouchableOpacity>
@@ -1817,6 +1823,9 @@ export default function HomeScreen() {
         <TermsUpdatedBanner />
 
         {renderCultfitHeroCard()}
+
+        {/* A new customer's first steps, until their first job is posted. */}
+        <GetStarted style={styles.getStarted} onPostJob={() => { setPreselectedProfession(''); setBookChoiceModalVisible(true); }} />
 
         {/* ── Pickup & Drop — pushed to the front, right after the hero. ──
              Hidden if the admin portal turned this module off for the
@@ -2713,6 +2722,7 @@ function makeStyles(t: typeof Colors.light) {
   cancelJobButton: { width: 50, height: 50, borderRadius: 16, backgroundColor: '#FEF2F2', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#FEE2E2' },
 
   // ── Voice-first hero card styles ────────────────────────────────────────
+  getStarted: { marginHorizontal: 16, marginBottom: 14 },
   cultfitHeroCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 22,

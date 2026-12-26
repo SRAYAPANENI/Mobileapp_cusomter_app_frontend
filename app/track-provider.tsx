@@ -56,6 +56,7 @@ import { alreadyRated, isRatingSkipped, markRatingSkipped, markRatingSubmitted, 
 import { loadJobFacts } from '@/services/jobFacts';
 import { clearJobTracker } from '@/services/jobTracker';
 import { CheckoutSheet } from '@/components/checkout-sheet';
+import { FirstTimeHint } from '@/components/intro/first-time-hint';
 import { GoodsHoldCard, PickupCodeEditor, goodsReceiptLine } from '@/components/pickup-tracking';
 import { useHirePayment } from '@/hooks/use-hire-payment';
 
@@ -1751,7 +1752,10 @@ export default function TrackProviderScreen() {
 
               {/* The arrival code (a visit) — only while it exists, before the inspection starts. */}
               {jobStatus === 'ACCEPTED' && !paysUpfront && jobKind !== 'PICKUP_DROPOFF' && inspectionFeeStatus === 'HELD' && inspectionOtp.otp && (
-                <CodeCard title="Give your provider this code" code={inspectionOtp.otp} validUntil={arrivalCodeUntil} styles={styles} />
+                <>
+                  <CodeCard title="Give your provider this code" code={inspectionOtp.otp} validUntil={arrivalCodeUntil} styles={styles} />
+                  <FirstTimeHint id="start-code" style={{ marginTop: 10 }} />
+                </>
               )}
 
               {/* Pickup & Delivery, before it's collected. */}

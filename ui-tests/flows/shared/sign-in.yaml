@@ -32,3 +32,16 @@ appId: ${APP_ID}
 - inputText: "123456"
 - hideKeyboard
 - tapOn: "Login"
+# The first sign-in: past the welcome slides and the icon tour (intro.yaml tests
+# those). A popup over home (a rating owed) hides the tour, so it's optional.
+- runFlow:
+    when:
+      true: ${typeof KEEP_INTRO === 'undefined'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Skip"
+          timeout: 60000
+      - tapOn: "Skip"
+      - tapOn:
+          text: "Skip tour"
+          optional: true

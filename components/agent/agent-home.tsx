@@ -1,4 +1,5 @@
 import { useAgentName } from '@/services/agentName';
+import { useTourTarget } from '@/components/intro/icon-tour';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts } from '@/constants/theme';
 import { syncAgentBoard } from '@/services/agentBoard';
@@ -60,8 +61,9 @@ export function useAgentSummary(): AgentSummary {
 /** Next to the bell: always one tap from the agent. A dot when a pick waits. */
 export function AgentHeaderButton({ summary }: { summary: AgentSummary }) {
   const name = useAgentName();
+  const tourTarget = useTourTarget('agent');
   return (
-    <TouchableOpacity onPress={() => router.push('/agent' as any)} style={s.headerBtn} activeOpacity={0.85}
+    <TouchableOpacity ref={tourTarget} onPress={() => router.push('/agent' as any)} style={s.headerBtn} activeOpacity={0.85}
       accessibilityRole="button" hitSlop={6}
       accessibilityLabel={summary.waitingOnYou ? `${name}, your AI agent: ${summary.waitingOnYou} waiting on you` : `${name}, your AI agent`}>
       <AgentOrb size={26} mood={summary.enabled ? summary.mood : 'idle'} rings={false} />

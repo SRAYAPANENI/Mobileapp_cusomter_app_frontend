@@ -35,6 +35,7 @@ import { SkoFyApi } from '@/services/api';
 import { NAME_AFTER_HIRING, providerInitial, providerShortTitle, providerTitle, isNameHidden } from '@/services/providerName';
 import { Applicant } from '@/data/applicantsData';
 import { useHireFlow } from '@/hooks/use-hire-flow';
+import { FirstTimeHint } from '@/components/intro/first-time-hint';
 import { useJobEvents } from '@/hooks/use-job-events';
 import { padBottom, useBottomInset } from '@/hooks/use-bottom-inset';
 import AnimatedLogoMark from '@/components/animated-logo-mark';
@@ -707,7 +708,9 @@ export default function ApplicantsScreen() {
           />
         )}
         keyExtractor={item => item.id}
-        ListHeaderComponent={shownSuggestion ? (
+        ListHeaderComponent={<>
+          {applicants.length > 0 && <FirstTimeHint id="applicants" style={{ marginBottom: 14 }} />}
+          {shownSuggestion ? (
           <AgentSuggestionCard
             suggestion={shownSuggestion}
             pickSummary={pickSummary}
@@ -719,6 +722,7 @@ export default function ApplicantsScreen() {
             onDismiss={handleDismissSuggestion}
           />
         ) : null}
+        </>}
         contentContainerStyle={padBottom(styles.listContent, bottomInset)}
         showsVerticalScrollIndicator={false}
         refreshControl={

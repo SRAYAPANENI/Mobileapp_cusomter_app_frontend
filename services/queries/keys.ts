@@ -5,10 +5,12 @@ export const qk = {
     all: ['customer'] as const,
     profile: ['customer', 'profile'] as const,
     addresses: ['customer', 'addresses'] as const,
+    cards: ['customer', 'cards'] as const,
   },
   jobs: {
     all: ['jobs'] as const,
     active: ['jobs', 'active'] as const,
+    counts: ['jobs', 'counts'] as const,
   },
   appConfig: ['app-config', 'customer'] as const,
 };
