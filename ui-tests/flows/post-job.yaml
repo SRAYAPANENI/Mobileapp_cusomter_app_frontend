@@ -39,6 +39,8 @@ name: The customer posts a job without the AI
 - extendedWaitUntil:
     visible: "Choose a profession"
     timeout: 30000
+# The AI didn't read it, so the screen doesn't claim it understood.
+- assertVisible: "A Few More Details"
 - tapOn: "Choose a profession"
 - tapOn: "AC Technician"
 - tapOn: "View Job Summary"

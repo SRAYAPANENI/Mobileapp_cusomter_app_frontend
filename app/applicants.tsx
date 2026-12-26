@@ -302,7 +302,7 @@ function ApplicantCard({
     </Animated.View>
   );
 }
-function mapApiApplicant(a: any): Applicant & { applicationId: string; providerId: string; trade: string | null } {
+function mapApiApplicant(a: any): Applicant & { applicationId: string; providerId: string; trade: string | null; hired: boolean } {
   // Withheld until hired (server-side): the card shows the profession and
   // "Name shared after hiring" instead.
   const rawName = a.provider_name ?? a.name;
@@ -315,6 +315,7 @@ function mapApiApplicant(a: any): Applicant & { applicationId: string; providerI
   return {
     id: a.application_id,
     applicationId: a.application_id,
+    hired: a.status === 'HIRED',
     providerId: a.provider_id,
     name: business ?? name,
     businessName: business,
@@ -397,7 +398,13 @@ export default function ApplicantsScreen() {
   const [reach, setReach] = useState<{ notified: number; postedAt: string | null }>({ notified: 0, postedAt: null });
   // Hire, then the checkout (priced up front) or the visiting fee — shared
   // with an applicant's profile (hooks/use-hire-flow.ts).
-  const hireFlow = useHireFlow(jobId, paysUpfront, jobOnline);
+  // The server shares their name only once hired: reload (before the "Hired"
+  // message shows) so the card and the message name them, not their profession.
+  const hireFlow = useHireFlow(jobId, paysUpfront, jobOnline, async (applicationId) => {
+    const job = await loadApplicants();
+    const hired = (job?.applicants ?? []).find((a: any) => a.application_id === applicationId);
+    if (hired && !isNameHidden(hired.provider_name ?? hired.name)) setLastHiredName(mapApiApplicant(hired).name);
+  });
   const [refreshing, setRefreshing] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   // The hiring agent (docs/AI_CUSTOMER_AGENT_DESIGN.md): its pick on this job, if any.
@@ -414,7 +421,8 @@ export default function ApplicantsScreen() {
   // Hire threw a raw backend error instead of a clear "already hired" message.
   const ALREADY_HIRED_STATUSES = ['ACCEPTED', 'INSPECTING', 'INVOICE_PENDING', 'IN_PROGRESS'];
 
-  const loadApplicants = React.useCallback((isRefresh = false) => {
+  /** Loads the job and its applicants; resolves to the job (null if it failed). */
+  const loadApplicants = React.useCallback((isRefresh = false): Promise<any | null> => {
     if (!jobId) {
       // This used to show DUMMY_APPLICANTS — fake, named mock people — if
       // the screen somehow got opened without a real jobId. Same problem as
@@ -423,7 +431,7 @@ export default function ApplicantsScreen() {
       setApplicants([]);
       setLoadError(true);
       setLoading(false);
-      return;
+      return Promise.resolve(null);
     }
     setLoadError(false);
     setJobGone(false);
@@ -432,7 +440,7 @@ export default function ApplicantsScreen() {
     // discarded everything except .applicants) so the job's own status is
     // available to gate hiring — getApplicants succeeding was never proof
     // the job could still actually be acted on.
-    SkoFyApi.jobs.get(jobId)
+    return SkoFyApi.jobs.get(jobId)
       .then((job: any) => {
         setJobStatus(job?.status ?? null);
         setPaysUpfront((job?.steps ?? []).includes('PAY_UPFRONT'));
@@ -457,6 +465,7 @@ export default function ApplicantsScreen() {
         } else {
           setSuggestion(null);
         }
+        return job;
       })
       .catch((err) => {
         console.error('Failed to fetch applicants:', err);
@@ -469,6 +478,7 @@ export default function ApplicantsScreen() {
         } else {
           setLoadError(true);
         }
+        return null;
       })
       .finally(() => {
         setLoading(false);
@@ -548,6 +558,9 @@ export default function ApplicantsScreen() {
       return () => clearInterval(timer);
     }, [someoneBusy, loadApplicants])
   );
+
+  // Who was hired (their name is shared once hired), for the hired view.
+  const hiredName = (applicants as any[]).find(a => a.hired)?.name as string | undefined;
 
   const handleHire = async (applicationId: string, name: string, providerId?: string) => {
     setLastHiredName(name);                   // for the "Hired" message the flow shows
@@ -668,7 +681,7 @@ export default function ApplicantsScreen() {
         // of a tappable list that can only ever fail.
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40, gap: 16 }}>
           <ThemedText style={{ fontSize: 16, color: '#6B7280', textAlign: 'center' }}>
-            You&apos;ve already hired a provider for this job.
+            {hiredName ? `You’ve hired ${hiredName} for this job.` : 'You’ve already hired a provider for this job.'}
           </ThemedText>
           <TouchableOpacity
             style={{ backgroundColor: '#FFCE48', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24 }}

@@ -15,8 +15,15 @@ export type HireOutcome = { hired: true } | { hired: false; message?: string };
  *    before any work starts (no visit, so no visiting fee);
  *  - otherwise: the provider's visiting fee, charged straight away.
  * Then `doneVisible` — show the screen's "Hired" message with `doneMessage`.
+ * `onHired` runs once the hire succeeds and before anything else shows, so the
+ * screen can reload what the hire revealed (the provider's name) first.
  */
-export function useHireFlow(jobId: string | undefined, paysUpfront: boolean, online = false) {
+export function useHireFlow(
+  jobId: string | undefined,
+  paysUpfront: boolean,
+  online = false,
+  onHired?: (applicationId: string) => Promise<unknown>,
+) {
   const { hireApplicant, payInspectionFee, payBooking } = useHirePayment();
   const [hiringId, setHiringId] = useState<string | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -39,6 +46,8 @@ export function useHireFlow(jobId: string | undefined, paysUpfront: boolean, onl
       if (result.status !== 'success') {
         return { hired: false, message: result.status === 'error' ? result.message : undefined };
       }
+      // Hired whatever the reload does: a failed one only leaves the old view.
+      if (onHired) await onHired(applicationId).catch(() => {});
       if (paysUpfront) {
         setCheckoutOpen(true);              // booked in the checkout — offers and the bill first
         return { hired: true };

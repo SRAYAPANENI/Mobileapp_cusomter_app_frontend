@@ -29,8 +29,13 @@ name: The customer hires an applicant and pays the visiting fee
     visible: "Hired Successfully!"
     timeout: 60000
 - assertVisible: ".*visiting fee charged and held.*"
+# Hired: the message and the card name them now, not their profession.
+- assertVisible: ".*You have hired Pia Provider.*"
 - tapOn: "Got it"
+# Reloaded: the list gives way to who was hired.
+- assertVisible: "You.ve hired Pia Provider for this job."
 - assertVisible: "Track Provider"
+- assertNotVisible: "Name shared after hiring"
 - back
 - extendedWaitUntil:
     visible: "Provider hired"

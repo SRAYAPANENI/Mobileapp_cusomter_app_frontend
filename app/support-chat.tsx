@@ -712,6 +712,9 @@ export default function SupportChatScreen() {
           style={[styles.sendButton, inputText.trim() === '' && styles.sendButtonDisabled]}
           onPress={handleSendMessage}
           disabled={inputText.trim() === '' || sending || creatingTicket}
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          accessibilityState={{ disabled: inputText.trim() === '' || sending || creatingTicket }}
         >
           <Send size={20} color={inputText.trim() === '' ? '#9CA3AF' : '#fff'} />
         </TouchableOpacity>

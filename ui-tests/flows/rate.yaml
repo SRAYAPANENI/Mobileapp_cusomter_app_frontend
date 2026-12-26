@@ -10,16 +10,10 @@ name: The customer rates the finished job
     timeout: 90000
 - assertVisible: "How was your service with Pia Provider?"
 - assertVisible: "What Dodorez checked"
-# The stars have no labels yet (see ui-tests/README): the fifth star of each
-# of the four rows, where the form opens.
-- tapOn:
-    point: "49%,42%"
-- tapOn:
-    point: "49%,53%"
-- tapOn:
-    point: "49%,63%"
-- tapOn:
-    point: "49%,74%"
+- tapOn: "Skill Quality 5 stars"
+- tapOn: "Punctuality 5 stars"
+- tapOn: "Behaviour 5 stars"
+- tapOn: "Communication 5 stars"
 - scrollUntilVisible:
     element: "Submit Rating"
     direction: DOWN

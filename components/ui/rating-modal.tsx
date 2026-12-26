@@ -150,6 +150,9 @@ export function RatingModal({ visible, jobId, onClose, onSubmit, providerName, o
                       key={star}
                       onPress={() => setDimension(dim.key, star)}
                       style={styles.starTouch}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${dim.label} ${star} star${star > 1 ? 's' : ''}`}
+                      accessibilityState={{ selected: star <= ratings[dim.key] }}
                     >
                       <Star
                         size={26}

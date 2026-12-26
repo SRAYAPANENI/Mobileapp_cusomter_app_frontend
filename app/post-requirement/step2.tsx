@@ -292,7 +292,11 @@ export default function VerifyProblemScreen() {
 
           {/* Title Section */}
           <Animated.View entering={FadeInUp.delay(100)} style={styles.titleSection}>
-            <ThemedText style={styles.title}>We Understood Your Problem</ThemedText>
+            {/* "Understood" only when the AI did read it; without it (skipped
+                or failed) the customer is just filling in the rest. */}
+            <ThemedText style={styles.title}>
+              {data.problemSummary.trim() ? 'We Understood Your Problem' : 'A Few More Details'}
+            </ThemedText>
             <ThemedText style={styles.subtitle}>You can edit anything before posting.</ThemedText>
           </Animated.View>
 

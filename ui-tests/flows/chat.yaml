@@ -22,11 +22,7 @@ name: The customer and the hired provider chat
     timeout: 30000
 - tapOn: "Type a message..."
 - inputText: "Hello, the gate code is 4321."
-- hideKeyboard
-# The send button has no label yet (see ui-tests/README): it sits at the
-# bottom right once the keyboard is down.
-- tapOn:
-    point: "90%,94%"
+- tapOn: "Send message"
 - extendedWaitUntil:
     visible: "Hello, the gate code is 4321."
     timeout: 30000
